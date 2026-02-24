@@ -192,6 +192,18 @@
       color: var(--ink);
     }
     .conversation-item .btn-icon.delete:hover { color: var(--error); }
+    .conversation-item .thinking-indicator {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--chat-accent);
+      flex-shrink: 0;
+      animation: thinking-pulse 1.2s ease-in-out infinite;
+    }
+    @keyframes thinking-pulse {
+      0%, 100% { opacity: 0.4; transform: scale(0.9); }
+      50% { opacity: 1; transform: scale(1.1); }
+    }
     .sidebar-toggle-archived {
       display: flex;
       align-items: center;
@@ -333,6 +345,17 @@
     }
     .message.user .message-card-editor .btn-cancel-edit:hover { background: rgba(0,0,0,0.05); }
     .message .thinking { color: #666; font-style: italic; }
+    .message.assistant.streaming .role::before {
+      content: '';
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--chat-accent);
+      margin-right: 0.4rem;
+      vertical-align: middle;
+      animation: thinking-pulse 1.2s ease-in-out infinite;
+    }
     .message .process-log {
       color: #666;
       font-size: 0.9em;
@@ -393,6 +416,12 @@
     }
     .chat-panel .btn-send:hover { background: var(--chat-accent-hover); }
     .chat-panel .btn-send:disabled { background: #999; cursor: not-allowed; }
+    .chat-panel .btn-send.btn-stop {
+      background: var(--error);
+    }
+    .chat-panel .btn-send.btn-stop:hover {
+      background: #a33;
+    }
 
     /* Recipe panel */
     .recipe-panel .btn {
@@ -416,6 +445,23 @@
     .recipe-panel .btn.danger { background: var(--error); }
     .recipe-panel .btn.danger:hover { background: #a33; }
     .recipe-panel .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .recipe-search-wrap {
+      margin-bottom: 0.75rem;
+      flex-shrink: 0;
+    }
+    .recipe-search {
+      width: 100%;
+      padding: 0.5rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 0.95rem;
+    }
+    .recipe-search:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    .recipe-search::placeholder { color: #999; }
     .recipe-list {
       flex: 1;
       overflow-y: auto;
@@ -584,6 +630,9 @@
           <div class="recipes-header">
             <h2 class="panel-title">Recipes</h2>
             <button type="button" class="btn" id="btn-new">New recipe</button>
+          </div>
+          <div class="recipe-search-wrap">
+            <input type="search" id="recipe-search" class="recipe-search" placeholder="Search recipes by ingredient, cuisine, style…" autocomplete="off">
           </div>
           <div id="recipe-list" class="recipe-list"></div>
           <div id="empty-state" class="empty-state hidden">No recipes yet. Add one to get started.</div>
@@ -798,6 +847,12 @@
         item.dataset.id = c.id;
         const row = document.createElement('div');
         row.className = 'conversation-item-row';
+        if (streamState && streamState.conversationId === c.id) {
+          const indicator = document.createElement('span');
+          indicator.className = 'thinking-indicator';
+          indicator.title = 'Thinking…';
+          row.appendChild(indicator);
+        }
         const title = document.createElement('span');
         title.className = 'title';
         title.textContent = c.title;
@@ -865,15 +920,21 @@
     }
 
     function renderMessages() {
+      const convId = activeConversationId;
+      if (streamState) streamState.contentEl = null;
       messagesEl.innerHTML = '';
       for (let i = 0; i < messages.length; i++) {
         const msg = messages[i];
         const { text, images } = getMessageTextAndImages(msg);
-        appendMessage(msg.role, text, false, images, msg.role === 'user' ? i : null);
+        const processLog = msg.role === 'assistant' && msg.processLog ? msg.processLog : null;
+        appendMessage(msg.role, text, false, images, msg.role === 'user' ? i : null, processLog);
+      }
+      if (streamState && streamState.conversationId === convId) {
+        streamState.contentEl = appendStreamingBlock(streamState);
       }
     }
 
-    function appendMessage(role, content, isError = false, images = [], messageIndex = null) {
+    function appendMessage(role, content, isError = false, images = [], messageIndex = null, processLog = null) {
       const div = document.createElement('div');
       div.className = `message ${role}${isError ? ' error' : ''}`;
       if (role === 'user' && messageIndex !== null) {
@@ -922,7 +983,13 @@
         if (images.length > 0) {
           contentHtml += images.map(src => `<img src="${escapeHtml(src)}" alt="">`).join('');
         }
-        div.innerHTML = `<div class="role">${role}</div><div class="content">${contentHtml}</div>`;
+        let processLogHtml = '';
+        if (processLog && processLog.length > 0) {
+          processLogHtml = '<div class="process-log">' +
+            processLog.map(s => `<div class="step">${escapeHtml(s)}</div>`).join('') +
+            '</div>';
+        }
+        div.innerHTML = `<div class="role">${role}</div><div class="content">${processLogHtml}<div class="streamed-content">${contentHtml}</div></div>`;
       }
       messagesEl.appendChild(div);
       messagesEl.scrollTop = messagesEl.scrollHeight;
@@ -947,30 +1014,83 @@
       streamAssistantResponse();
     }
 
-    function createStreamingMessage(role) {
-      const div = document.createElement('div');
-      div.className = `message ${role}`;
-      div.innerHTML = `<div class="role">${role}</div><div class="content"></div>`;
-      messagesEl.appendChild(div);
-      messagesEl.scrollTop = messagesEl.scrollHeight;
-      return div.querySelector('.content');
-    }
-
     function escapeHtml(text) {
       const div = document.createElement('div');
       div.textContent = text;
       return div.innerHTML;
     }
 
-    function appendProcessStep(processLog, text) {
-      const step = document.createElement('div');
-      step.className = 'step';
-      step.textContent = text;
-      processLog.appendChild(step);
-      messagesEl.scrollTop = messagesEl.scrollHeight;
+    const pendingAttachments = [];
+    let streamState = null;
+    let abortController = null;
+
+    function playCompletionSound() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (ctx.state === 'suspended') ctx.resume();
+        const playTone = (freq, startTime, duration) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.frequency.value = freq;
+          osc.type = 'sine';
+          gain.gain.setValueAtTime(0.15, startTime);
+          gain.gain.exponentialRampToValueAtTime(0.01, startTime + duration);
+          osc.start(startTime);
+          osc.stop(startTime + duration);
+        };
+        playTone(523.25, 0, 0.08);
+        playTone(659.25, 0.1, 0.12);
+      } catch (_) {}
     }
 
-    const pendingAttachments = [];
+    function appendStreamingBlock(state) {
+      const div = document.createElement('div');
+      div.className = 'message assistant streaming';
+      div.dataset.streaming = '1';
+      const roleEl = document.createElement('div');
+      roleEl.className = 'role';
+      roleEl.textContent = 'assistant';
+      const contentEl = document.createElement('div');
+      contentEl.className = 'content';
+      const processLog = document.createElement('div');
+      processLog.className = 'process-log';
+      for (const step of state.processLog || []) {
+        const stepEl = document.createElement('div');
+        stepEl.className = 'step';
+        stepEl.textContent = step;
+        processLog.appendChild(stepEl);
+      }
+      const streamedEl = document.createElement('div');
+      streamedEl.className = 'streamed-content';
+      streamedEl.textContent = state.streamedContent || '';
+      contentEl.appendChild(processLog);
+      contentEl.appendChild(streamedEl);
+      div.append(roleEl, contentEl);
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+      return contentEl;
+    }
+
+    function refreshStreamingDOM() {
+      if (!streamState || !streamState.contentEl) return;
+      if (activeConversationId !== streamState.conversationId) return;
+      const contentEl = streamState.contentEl;
+      const pl = contentEl.querySelector('.process-log');
+      if (pl) {
+        pl.innerHTML = '';
+        for (const step of streamState.processLog || []) {
+          const stepEl = document.createElement('div');
+          stepEl.className = 'step';
+          stepEl.textContent = step;
+          pl.appendChild(stepEl);
+        }
+      }
+      const streamedEl = contentEl.querySelector('.streamed-content');
+      if (streamedEl) streamedEl.textContent = streamState.streamedContent || '';
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
 
     function renderAttachments() {
       attachmentsEl.innerHTML = '';
@@ -1005,27 +1125,51 @@
       renderAttachments();
     });
 
+    function setSendButtonMode(streaming) {
+      if (streaming) {
+        sendBtn.textContent = 'Stop';
+        sendBtn.classList.add('btn-stop');
+        sendBtn.disabled = false;
+      } else {
+        sendBtn.textContent = 'Send';
+        sendBtn.classList.remove('btn-stop');
+        sendBtn.disabled = false;
+      }
+    }
+
     async function streamAssistantResponse() {
-      const contentEl = createStreamingMessage('assistant');
-      const processLog = document.createElement('div');
-      processLog.className = 'process-log';
-      contentEl.appendChild(processLog);
-      appendProcessStep(processLog, 'Thinking…');
-
       if (!activeConversationId) createConversation();
+      const streamingConvId = activeConversationId;
+      const convMessages = [...messages];
 
-      sendBtn.disabled = true;
+      streamState = {
+        conversationId: streamingConvId,
+        processLog: ['Thinking…'],
+        streamedContent: '',
+        contentEl: null,
+      };
+      abortController = new AbortController();
+      setSendButtonMode(true);
+
+      if (activeConversationId === streamingConvId) {
+        renderMessages();
+      }
+      renderConversationList();
+
       try {
         const res = await fetch('/api/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ messages }),
+          body: JSON.stringify({ messages: convMessages }),
+          signal: abortController.signal,
         });
 
         if (!res.ok) {
           const data = await res.json().catch(() => ({}));
-          contentEl.closest('.message').classList.add('error');
-          contentEl.textContent = data.error || 'Request failed';
+          if (streamState && streamState.contentEl) {
+            streamState.contentEl.closest('.message').classList.add('error');
+            streamState.contentEl.textContent = data.error || 'Request failed';
+          }
           return;
         }
 
@@ -1047,65 +1191,110 @@
               try {
                 const data = JSON.parse(jsonStr);
                 if (data.type === 'content') {
-                  let textEl = contentEl.querySelector('.streamed-content');
-                  if (!textEl) {
-                    const lastStep = contentEl.querySelector('.process-log .step:last-child');
-                    if (lastStep && lastStep.textContent === 'Thinking…') lastStep.textContent = 'Responding…';
-                    textEl = document.createElement('div');
-                    textEl.className = 'streamed-content';
-                    contentEl.appendChild(textEl);
+                  if (streamState.processLog[streamState.processLog.length - 1] === 'Thinking…') {
+                    streamState.processLog[streamState.processLog.length - 1] = 'Responding…';
                   }
                   fullContent += data.delta;
-                  textEl.textContent = fullContent;
-                  messagesEl.scrollTop = messagesEl.scrollHeight;
+                  streamState.streamedContent = fullContent;
+                  refreshStreamingDOM();
                 } else if (data.type === 'tool_call_detected') {
-                  const pl = contentEl.querySelector('.process-log');
-                  if (pl) appendProcessStep(pl, 'Calling ' + data.name + '…');
+                  streamState.processLog.push('Calling ' + data.name + '…');
+                  refreshStreamingDOM();
                 } else if (data.type === 'tool_call_ready' && data.arguments_preview) {
-                  const pl = contentEl.querySelector('.process-log');
-                  const steps = pl?.querySelectorAll('.step') || [];
-                  for (let i = steps.length - 1; i >= 0; i--) {
-                    if (steps[i].textContent.includes(data.name)) {
-                      steps[i].textContent = data.arguments_preview;
+                  for (let i = streamState.processLog.length - 1; i >= 0; i--) {
+                    if (streamState.processLog[i].includes(data.name)) {
+                      streamState.processLog[i] = data.arguments_preview;
                       break;
                     }
                   }
+                  refreshStreamingDOM();
                 } else if (data.type === 'tool_start') {
-                  const pl = contentEl.querySelector('.process-log');
-                  if (pl) appendProcessStep(pl, 'Running ' + data.name + '…');
+                  streamState.processLog.push('Running ' + data.name + '…');
+                  refreshStreamingDOM();
                 } else if (data.type === 'tool_result') {
-                  const pl = contentEl.querySelector('.process-log');
-                  if (pl) appendProcessStep(pl, 'Thinking…');
+                  streamState.processLog.push('Thinking…');
+                  refreshStreamingDOM();
                 } else if (data.type === 'recipes_changed') {
                   loadRecipes();
                 } else if (data.type === 'done') {
-                  const lastStep = contentEl.querySelector('.process-log .step:last-child');
-                  if (lastStep && lastStep.textContent === 'Thinking…') lastStep.remove();
-                  messages.push({ role: 'assistant', content: fullContent || '(No response)' });
-                  saveCurrentMessages();
+                  playCompletionSound();
+                  const steps = streamState.processLog;
+                  if (steps[steps.length - 1] === 'Thinking…') steps.pop();
+                  const assistantMsg = { role: 'assistant', content: fullContent || '(No response)' };
+                  if (steps.length > 0) assistantMsg.processLog = [...steps];
+                  const conv = conversations.find(c => c.id === streamingConvId);
+                  if (conv) {
+                    conv.messages = [...convMessages, { role: 'assistant', content: assistantMsg.content, processLog: assistantMsg.processLog }];
+                    if (conv.title === 'New chat') {
+                      const firstUser = conv.messages.find(m => m.role === 'user');
+                      if (firstUser) conv.title = getTitleFromMessage(firstUser);
+                    }
+                    saveToStorage();
+                    renderConversationList();
+                  }
+                  streamState = null;
+                  if (activeConversationId === streamingConvId && conv) {
+                    messages = [...conv.messages];
+                    renderMessages();
+                  }
                 } else if (data.type === 'error') {
-                  contentEl.closest('.message').classList.add('error');
-                  contentEl.textContent = data.error || 'Unknown error';
+                  if (streamState && streamState.contentEl) {
+                    streamState.contentEl.closest('.message').classList.add('error');
+                    streamState.contentEl.textContent = data.error || 'Unknown error';
+                  }
                 }
               } catch (_) {}
             }
           }
         }
-        const lastStep = contentEl.querySelector('.process-log .step:last-child');
-        if (lastStep && lastStep.textContent === 'Thinking…') lastStep.remove();
-        if (fullContent === '' && !contentEl.querySelector('.error')) {
-          contentEl.textContent = '(No response)';
+        if (streamState && fullContent === '' && (!streamState.contentEl || !streamState.contentEl.closest('.message.error'))) {
+          const steps = streamState.processLog;
+          if (steps[steps.length - 1] === 'Thinking…') steps.pop();
+          const assistantMsg = { role: 'assistant', content: '(No response)' };
+          if (steps.length > 0) assistantMsg.processLog = [...steps];
+          const conv = conversations.find(c => c.id === streamingConvId);
+          if (conv) {
+            conv.messages = [...convMessages, assistantMsg];
+            saveToStorage();
+          }
+          streamState = null;
+          if (activeConversationId === streamingConvId) {
+            messages = conv ? [...conv.messages] : [];
+            renderMessages();
+          }
         }
       } catch (err) {
-        contentEl.closest('.message').classList.add('error');
-        contentEl.textContent = err.message || 'Network error';
+        if (err.name === 'AbortError') {
+          if (streamState && streamState.contentEl) {
+            streamState.contentEl.closest('.message').classList.add('error');
+            streamState.contentEl.textContent = 'Stopped';
+          }
+          streamState = null;
+          const conv = conversations.find(c => c.id === streamingConvId);
+          if (conv && activeConversationId === streamingConvId) {
+            messages = [...conv.messages];
+            renderMessages();
+          }
+        } else {
+          if (streamState && streamState.contentEl) {
+            streamState.contentEl.closest('.message').classList.add('error');
+            streamState.contentEl.textContent = err.message || 'Network error';
+          }
+        }
       } finally {
-        sendBtn.disabled = false;
+        streamState = null;
+        abortController = null;
+        setSendButtonMode(false);
+        renderConversationList();
       }
     }
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (abortController) {
+        abortController.abort();
+        return;
+      }
       const text = input.value.trim();
       const hasAttachments = pendingAttachments.length > 0;
       if (!text && !hasAttachments) return;
@@ -1150,8 +1339,9 @@
       return Array.isArray(arr) ? arr.join('\n') : '';
     }
 
-    async function fetchRecipes() {
-      const res = await fetch('/api/recipes');
+    async function fetchRecipes(searchQuery) {
+      const url = searchQuery ? `/api/recipes?q=${encodeURIComponent(searchQuery)}` : '/api/recipes';
+      const res = await fetch(url);
       if (!res.ok) throw new Error('Failed to load recipes');
       return res.json();
     }
@@ -1269,11 +1459,20 @@
       if (e.target === modalOverlay) closeModal();
     });
 
+    let searchDebounce = null;
+    const recipeSearchEl = document.getElementById('recipe-search');
+
+    recipeSearchEl.addEventListener('input', () => {
+      clearTimeout(searchDebounce);
+      searchDebounce = setTimeout(loadRecipes, 200);
+    });
+
     async function loadRecipes() {
       const container = listEl.closest('.panel');
       container.classList.add('loading');
+      const q = (recipeSearchEl && recipeSearchEl.value || '').trim();
       try {
-        const recipes = await fetchRecipes();
+        const recipes = await fetchRecipes(q);
         renderList(recipes);
       } catch (err) {
         emptyEl.textContent = 'Error loading recipes. ' + err.message;

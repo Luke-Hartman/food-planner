@@ -13,6 +13,7 @@ from openai import OpenAI
 if TYPE_CHECKING:
     from openai.types.chat import ChatCompletionMessage
 
+from embeddings import rank_recipes_by_similarity
 from recipes import (
     create_recipe,
     delete_recipe,
@@ -137,8 +138,12 @@ def recipes_page() -> Response:
 
 @app.route("/api/recipes", methods=["GET"])
 def api_list_recipes() -> tuple:
-    """List all recipes."""
-    return jsonify(list_recipes())
+    """List all recipes. Optional ?q= for semantic search (sorts by similarity)."""
+    recipes = list_recipes()
+    query = request.args.get("q", "").strip()
+    if query:
+        recipes = rank_recipes_by_similarity(recipes, query)
+    return jsonify(recipes)
 
 
 @app.route("/api/recipes", methods=["POST"])

@@ -1,0 +1,9 @@
+* organize recipes into a meal plan for each week (can arrow to see different weeks)
+* review recipes
+* semantic search when looking for recipes
+* host the tool online
+* send notifications to review messages
+
+
+Low priority:
+* add photos of recipes
