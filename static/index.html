@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Food Planner</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -25,16 +25,90 @@
       background: var(--paper);
       color: var(--ink);
       display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      padding-bottom: env(safe-area-inset-bottom, 0);
+    }
+    .app-shell {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .main-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
       overflow: hidden;
     }
+    .tab-panel {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .tab-panel.active {
+      display: flex;
+    }
+    .bottom-tabs {
+      display: flex;
+      background: white;
+      border-top: 1px solid var(--border);
+      padding: 0.5rem env(safe-area-inset-right, 0);
+      padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0));
+      flex-shrink: 0;
+    }
+    .tab-btn {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      padding: 0.75rem 1rem;
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 500;
+      color: #666;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      border-radius: 8px;
+      transition: color 0.15s, background 0.15s;
+    }
+    .tab-btn:hover { color: var(--ink); background: rgba(0,0,0,0.04); }
+    .tab-btn.active { color: var(--accent); background: rgba(139, 105, 20, 0.1); }
     .sidebar {
-      width: 220px;
-      min-width: 180px;
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: min(280px, 85vw);
+      max-width: 280px;
       display: flex;
       flex-direction: column;
       padding: 0.75rem;
-      border-right: 1px solid var(--border);
       background: #faf8f5;
+      border-right: 1px solid var(--border);
+      z-index: 50;
+      transform: translateX(-100%);
+      transition: transform 0.25s ease;
+      box-shadow: 4px 0 20px rgba(0,0,0,0.08);
+    }
+    .sidebar.open { transform: translateX(0); }
+    .sidebar-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.3);
+      z-index: 49;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .sidebar-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
     }
     .sidebar-title {
       font-family: 'Cormorant Garamond', serif;
@@ -82,14 +156,34 @@
     }
     .panel {
       flex: 1;
-      min-width: 280px;
       display: flex;
       flex-direction: column;
       padding: 1rem;
       overflow: hidden;
-      border-right: 1px solid var(--border);
+      min-height: 0;
     }
-    .panel:last-child { border-right: none; }
+    .chat-header, .recipes-header {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+      flex-shrink: 0;
+    }
+    .chat-header .panel-title, .recipes-header .panel-title {
+      flex: 1;
+      margin: 0;
+    }
+    .btn-menu {
+      padding: 0.5rem;
+      background: transparent;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 1.25rem;
+      color: var(--ink);
+      flex-shrink: 0;
+    }
+    .btn-menu:hover { background: rgba(0,0,0,0.06); }
     .panel-title {
       font-family: 'Cormorant Garamond', serif;
       font-weight: 600;
@@ -251,7 +345,6 @@
     .chat-panel .btn-send:disabled { background: #999; cursor: not-allowed; }
 
     /* Recipe panel */
-    .recipe-panel .toolbar { margin-bottom: 0.75rem; }
     .recipe-panel .btn {
       font-family: inherit;
       font-size: 0.85rem;
@@ -403,32 +496,56 @@
   </style>
 </head>
 <body>
-  <div class="sidebar">
+  <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+  <div class="sidebar" id="sidebar">
     <h2 class="sidebar-title">Conversations</h2>
     <button type="button" class="btn btn-new" id="btn-new-chat">New chat</button>
     <div id="conversation-list" class="conversation-list"></div>
   </div>
-  <div class="panel chat-panel">
-    <h2 class="panel-title">Chat</h2>
-    <div id="messages"></div>
-    <form id="form">
-      <div id="form-row">
-        <input id="input" type="text" placeholder="Type a message..." autocomplete="off">
-        <button type="button" class="btn-attach" id="attach-btn" title="Attach image">📎</button>
-        <button type="submit" class="btn-send" id="send">Send</button>
-      </div>
-      <input id="file-input" type="file" accept="image/jpeg,image/png,image/gif,image/webp" multiple hidden>
-      <div id="attachments"></div>
-    </form>
-  </div>
 
-  <div class="panel recipe-panel">
-    <h2 class="panel-title">Recipes</h2>
-    <div class="toolbar">
-      <button type="button" class="btn" id="btn-new">New recipe</button>
+  <div class="app-shell">
+    <div class="main-content">
+      <div id="tab-chat" class="tab-panel active">
+        <div class="panel chat-panel">
+          <div class="chat-header">
+            <button type="button" class="btn-menu" id="btn-menu" aria-label="Open conversations">☰</button>
+            <h2 class="panel-title">Chat</h2>
+          </div>
+          <div id="messages"></div>
+          <form id="form">
+            <div id="form-row">
+              <input id="input" type="text" placeholder="Type a message..." autocomplete="off">
+              <button type="button" class="btn-attach" id="attach-btn" title="Attach image">📎</button>
+              <button type="submit" class="btn-send" id="send">Send</button>
+            </div>
+            <input id="file-input" type="file" accept="image/jpeg,image/png,image/gif,image/webp" multiple hidden>
+            <div id="attachments"></div>
+          </form>
+        </div>
+      </div>
+
+      <div id="tab-recipes" class="tab-panel">
+        <div class="panel recipe-panel">
+          <div class="recipes-header">
+            <h2 class="panel-title">Recipes</h2>
+            <button type="button" class="btn" id="btn-new">New recipe</button>
+          </div>
+          <div id="recipe-list" class="recipe-list"></div>
+          <div id="empty-state" class="empty-state hidden">No recipes yet. Add one to get started.</div>
+        </div>
+      </div>
     </div>
-    <div id="recipe-list" class="recipe-list"></div>
-    <div id="empty-state" class="empty-state hidden">No recipes yet. Add one to get started.</div>
+
+    <nav class="bottom-tabs">
+      <button type="button" class="tab-btn active" data-tab="chat" aria-label="Chat">
+        <span>💬</span>
+        <span>Chat</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="recipes" aria-label="Recipes">
+        <span>📋</span>
+        <span>Recipes</span>
+      </button>
+    </nav>
   </div>
 
   <div id="modal-overlay" class="modal-overlay hidden">
@@ -459,6 +576,34 @@
   </div>
 
   <script>
+    // Tab navigation
+    const tabBtns = document.querySelectorAll('.tab-btn');
+    const tabPanels = document.querySelectorAll('.tab-panel');
+    tabBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.tab;
+        tabBtns.forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+        tabPanels.forEach((p) => p.classList.toggle('active', p.id === 'tab-' + tab));
+      });
+    });
+
+    // Sidebar drawer
+    const sidebar = document.getElementById('sidebar');
+    const sidebarBackdrop = document.getElementById('sidebar-backdrop');
+    const btnMenu = document.getElementById('btn-menu');
+    function openSidebar() {
+      sidebar.classList.add('open');
+      sidebarBackdrop.classList.add('open');
+      document.body.style.overflow = 'hidden';
+    }
+    function closeSidebar() {
+      sidebar.classList.remove('open');
+      sidebarBackdrop.classList.remove('open');
+      document.body.style.overflow = '';
+    }
+    btnMenu.addEventListener('click', openSidebar);
+    sidebarBackdrop.addEventListener('click', closeSidebar);
+
     // Conversations
     const STORAGE_KEY = 'food-planner-conversations';
     let conversations = [];
@@ -518,6 +663,7 @@
       saveToStorage();
       renderConversationList();
       loadMessages();
+      closeSidebar();
     }
 
     function loadMessages() {
@@ -999,6 +1145,7 @@
     document.getElementById('btn-new-chat').addEventListener('click', () => {
       createConversation();
       loadMessages();
+      closeSidebar();
     });
 
     loadFromStorage();
