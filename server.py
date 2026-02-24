@@ -13,7 +13,10 @@ from openai import OpenAI
 if TYPE_CHECKING:
     from openai.types.chat import ChatCompletionMessage
 
+from datetime import date
+
 from embeddings import rank_recipes_by_similarity
+from meal_plan import add_meal, get_week, remove_meal, week_start
 from recipes import (
     create_recipe,
     delete_recipe,
@@ -191,6 +194,58 @@ def api_delete_recipe(recipe_id: str) -> tuple:
     """Delete a recipe."""
     if not delete_recipe(recipe_id):
         return jsonify({"error": "recipe not found"}), 404
+    return "", 204
+
+
+@app.route("/api/meal-plan", methods=["GET"])
+def api_get_meal_plan() -> tuple:
+    """Get meal plan for a week. Query param ?week=YYYY-MM-DD (Monday of that week)."""
+    week_str = request.args.get("week", "")
+    try:
+        week_date = date.fromisoformat(week_str) if week_str else date.today()
+    except ValueError:
+        week_date = date.today()
+    start = week_start(week_date)
+    plan = get_week(start)
+    return jsonify({"week_start": start.isoformat(), "days": plan})
+
+
+@app.route("/api/meal-plan", methods=["POST"])
+def api_add_meal() -> tuple:
+    """Add a recipe to the meal plan. Body: { date, recipe_id, meal_type }."""
+    data = request.get_json()
+    if not data or "date" not in data or "recipe_id" not in data:
+        return jsonify({"error": "date and recipe_id are required"}), 400
+    try:
+        meal_date = date.fromisoformat(str(data["date"]))
+    except (ValueError, TypeError):
+        return jsonify({"error": "invalid date"}), 400
+    meal_type = str(data.get("meal_type", "dinner")).lower()
+    if meal_type not in ("breakfast", "lunch", "dinner"):
+        meal_type = "dinner"
+    recipe_id = str(data["recipe_id"])
+    if get_recipe(recipe_id) is None:
+        return jsonify({"error": "recipe not found"}), 404
+    add_meal(meal_date, recipe_id, meal_type)
+    return jsonify({"date": meal_date.isoformat(), "recipe_id": recipe_id, "meal_type": meal_type}), 201
+
+
+@app.route("/api/meal-plan", methods=["DELETE"])
+def api_remove_meal() -> tuple:
+    """Remove a meal from the plan. Query: date=YYYY-MM-DD&index=0."""
+    date_str = request.args.get("date", "")
+    try:
+        index = int(request.args.get("index", 0))
+    except ValueError:
+        index = 0
+    if not date_str:
+        return jsonify({"error": "date is required"}), 400
+    try:
+        meal_date = date.fromisoformat(date_str)
+    except ValueError:
+        return jsonify({"error": "invalid date"}), 400
+    if not remove_meal(meal_date, index):
+        return jsonify({"error": "meal not found"}), 404
     return "", 204
 
 

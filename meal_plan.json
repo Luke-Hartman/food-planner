@@ -1,0 +1,28 @@
+{
+  "2026-02-23": [
+    {
+      "recipe_id": "39650ad7-5ce2-41ce-ac55-1970b4e11d55",
+      "meal_type": "lunch"
+    },
+    {
+      "recipe_id": "c212b2f8-ec13-4fde-83d5-680a5740d0b8",
+      "meal_type": "dinner"
+    },
+    {
+      "recipe_id": "dedbd45c-696b-4381-ae70-098f981fb55a",
+      "meal_type": "dinner"
+    }
+  ],
+  "2026-02-24": [
+    {
+      "recipe_id": "c212b2f8-ec13-4fde-83d5-680a5740d0b8",
+      "meal_type": "dinner"
+    }
+  ],
+  "2026-02-25": [
+    {
+      "recipe_id": "39650ad7-5ce2-41ce-ac55-1970b4e11d55",
+      "meal_type": "dinner"
+    }
+  ]
+}
