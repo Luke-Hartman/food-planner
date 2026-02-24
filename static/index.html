@@ -112,6 +112,82 @@
     .message.assistant { color: #333; }
     .message .role { font-weight: 600; font-size: 0.875rem; margin-bottom: 0.25rem; }
     .message .content { white-space: pre-wrap; word-break: break-word; }
+
+    /* User message cards */
+    .message.user .message-card {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem 1rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+      position: relative;
+    }
+    .message.user .message-card:hover .message-card-edit {
+      opacity: 1;
+    }
+    .message.user .message-card-edit {
+      position: absolute;
+      top: 0.5rem;
+      right: 0.5rem;
+      padding: 0.25rem 0.5rem;
+      font-size: 0.8rem;
+      background: rgba(0, 102, 204, 0.1);
+      color: var(--chat-accent);
+      border: 1px solid var(--chat-accent);
+      border-radius: 4px;
+      cursor: pointer;
+      opacity: 0.7;
+      font-family: inherit;
+    }
+    .message.user .message-card-edit:hover {
+      background: rgba(0, 102, 204, 0.2);
+    }
+    .message.user .message-card-content { padding-right: 4rem; }
+    .message.user.edit-mode .message-card-edit,
+    .message.user.edit-mode .message-card-content { display: none; }
+    .message.user .message-card-editor { display: none; }
+    .message.user.edit-mode .message-card-editor { display: block; }
+    .message.user .message-card-editor textarea {
+      width: 100%;
+      min-height: 80px;
+      padding: 0.5rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 0.95rem;
+      resize: vertical;
+    }
+    .message.user .message-card-editor textarea:focus {
+      outline: none;
+      border-color: var(--chat-accent);
+    }
+    .message.user .message-card-editor-actions {
+      display: flex;
+      gap: 0.5rem;
+      margin-top: 0.5rem;
+    }
+    .message.user .message-card-editor .btn-resume {
+      padding: 0.4rem 0.75rem;
+      font-size: 0.85rem;
+      background: var(--chat-accent);
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .message.user .message-card-editor .btn-resume:hover { background: var(--chat-accent-hover); }
+    .message.user .message-card-editor .btn-cancel-edit {
+      padding: 0.4rem 0.75rem;
+      font-size: 0.85rem;
+      background: transparent;
+      color: #666;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .message.user .message-card-editor .btn-cancel-edit:hover { background: rgba(0,0,0,0.05); }
     .message .thinking { color: #666; font-style: italic; }
     .message .process-log {
       color: #666;
@@ -486,35 +562,102 @@
     const attachmentsEl = document.getElementById('attachments');
     const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 
+    function getMessageTextAndImages(msg) {
+      let text = '';
+      const images = [];
+      if (typeof msg.content === 'string') {
+        text = msg.content;
+      } else if (Array.isArray(msg.content)) {
+        for (const p of msg.content) {
+          if (p.type === 'text') text = p.text || '';
+          if (p.type === 'image_url' && p.image_url?.url) images.push(p.image_url.url);
+        }
+        if (!text && images.length) text = '(image)';
+      }
+      return { text, images };
+    }
+
     function renderMessages() {
       messagesEl.innerHTML = '';
-      for (const msg of messages) {
-        let text = '';
-        const images = [];
-        if (typeof msg.content === 'string') {
-          text = msg.content;
-        } else if (Array.isArray(msg.content)) {
-          for (const p of msg.content) {
-            if (p.type === 'text') text = p.text || '';
-            if (p.type === 'image_url' && p.image_url?.url) images.push(p.image_url.url);
-          }
-          if (!text && images.length) text = '(image)';
-        }
-        appendMessage(msg.role, text, false, images);
+      for (let i = 0; i < messages.length; i++) {
+        const msg = messages[i];
+        const { text, images } = getMessageTextAndImages(msg);
+        appendMessage(msg.role, text, false, images, msg.role === 'user' ? i : null);
       }
     }
 
-    function appendMessage(role, content, isError = false, images = []) {
+    function appendMessage(role, content, isError = false, images = [], messageIndex = null) {
       const div = document.createElement('div');
       div.className = `message ${role}${isError ? ' error' : ''}`;
-      let contentHtml = escapeHtml(content);
-      if (images.length > 0) {
-        contentHtml += images.map(src => `<img src="${escapeHtml(src)}" alt="">`).join('');
+      if (role === 'user' && messageIndex !== null) {
+        let contentHtml = escapeHtml(content);
+        if (images.length > 0) {
+          contentHtml += images.map(src => `<img src="${escapeHtml(src)}" alt="">`).join('');
+        }
+        div.innerHTML = `
+          <div class="role">${role}</div>
+          <div class="message-card">
+            <button type="button" class="message-card-edit" data-index="${messageIndex}">Edit</button>
+            <div class="message-card-content">${contentHtml}</div>
+            <div class="message-card-editor">
+              <textarea rows="3" placeholder="Edit message...">${escapeHtml(content === '(image)' ? '' : content)}</textarea>
+              <div class="message-card-editor-actions">
+                <button type="button" class="btn-resume">Resume from here</button>
+                <button type="button" class="btn-cancel-edit">Cancel</button>
+              </div>
+            </div>
+          </div>
+        `;
+        div.dataset.messageIndex = String(messageIndex);
+        const editBtn = div.querySelector('.message-card-edit');
+        const editor = div.querySelector('.message-card-editor');
+        const textarea = editor.querySelector('textarea');
+        const resumeBtn = editor.querySelector('.btn-resume');
+        const cancelBtn = editor.querySelector('.btn-cancel-edit');
+        editBtn.addEventListener('click', () => {
+          div.classList.add('edit-mode');
+          const { text } = getMessageTextAndImages(messages[messageIndex]);
+          textarea.value = text === '(image)' ? '' : text;
+          textarea.focus();
+        });
+        cancelBtn.addEventListener('click', () => {
+          div.classList.remove('edit-mode');
+        });
+        resumeBtn.addEventListener('click', () => {
+          const newText = textarea.value.trim();
+          const { images } = getMessageTextAndImages(messages[messageIndex]);
+          if (!newText && images.length === 0) return;
+          truncateAndResumeFrom(messageIndex, newText);
+          div.classList.remove('edit-mode');
+        });
+      } else {
+        let contentHtml = escapeHtml(content);
+        if (images.length > 0) {
+          contentHtml += images.map(src => `<img src="${escapeHtml(src)}" alt="">`).join('');
+        }
+        div.innerHTML = `<div class="role">${role}</div><div class="content">${contentHtml}</div>`;
       }
-      div.innerHTML = `<div class="role">${role}</div><div class="content">${contentHtml}</div>`;
       messagesEl.appendChild(div);
       messagesEl.scrollTop = messagesEl.scrollHeight;
-      return div.querySelector('.content');
+      return div.querySelector('.content, .message-card-content');
+    }
+
+    function truncateAndResumeFrom(index, newText) {
+      const msg = messages[index];
+      const hadImages = Array.isArray(msg.content) && msg.content.some(p => p.type === 'image_url');
+      if (hadImages) {
+        const imageParts = msg.content.filter(p => p.type === 'image_url');
+        msg.content = [
+          ...(newText ? [{ type: 'text', text: newText }] : []),
+          ...imageParts
+        ];
+      } else {
+        msg.content = newText;
+      }
+      messages = messages.slice(0, index + 1);
+      saveCurrentMessages();
+      renderMessages();
+      streamAssistantResponse();
     }
 
     function createStreamingMessage(role) {
@@ -575,31 +718,7 @@
       renderAttachments();
     });
 
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const text = input.value.trim();
-      const hasAttachments = pendingAttachments.length > 0;
-      if (!text && !hasAttachments) return;
-
-      input.value = '';
-      const imageDataUrls = pendingAttachments.map(a => a.dataUrl);
-      pendingAttachments.length = 0;
-      renderAttachments();
-
-      let userContent;
-      if (imageDataUrls.length === 0) {
-        userContent = text;
-      } else {
-        userContent = [
-          ...(text ? [{ type: 'text', text }] : []),
-          ...imageDataUrls.map(url => ({ type: 'image_url', image_url: { url } }))
-        ];
-      }
-      messages.push({ role: 'user', content: userContent });
-      appendMessage('user', text || '(image)', false, imageDataUrls);
-      saveCurrentMessages();
-      sendBtn.disabled = true;
-
+    async function streamAssistantResponse() {
       const contentEl = createStreamingMessage('assistant');
       const processLog = document.createElement('div');
       processLog.className = 'process-log';
@@ -608,6 +727,7 @@
 
       if (!activeConversationId) createConversation();
 
+      sendBtn.disabled = true;
       try {
         const res = await fetch('/api/chat', {
           method: 'POST',
@@ -652,11 +772,11 @@
                   textEl.textContent = fullContent;
                   messagesEl.scrollTop = messagesEl.scrollHeight;
                 } else if (data.type === 'tool_call_detected') {
-                  const processLog = contentEl.querySelector('.process-log');
-                  if (processLog) appendProcessStep(processLog, 'Calling ' + data.name + '…');
+                  const pl = contentEl.querySelector('.process-log');
+                  if (pl) appendProcessStep(pl, 'Calling ' + data.name + '…');
                 } else if (data.type === 'tool_call_ready' && data.arguments_preview) {
-                  const processLog = contentEl.querySelector('.process-log');
-                  const steps = processLog?.querySelectorAll('.step') || [];
+                  const pl = contentEl.querySelector('.process-log');
+                  const steps = pl?.querySelectorAll('.step') || [];
                   for (let i = steps.length - 1; i >= 0; i--) {
                     if (steps[i].textContent.includes(data.name)) {
                       steps[i].textContent = data.arguments_preview;
@@ -664,11 +784,11 @@
                     }
                   }
                 } else if (data.type === 'tool_start') {
-                  const processLog = contentEl.querySelector('.process-log');
-                  if (processLog) appendProcessStep(processLog, 'Running ' + data.name + '…');
+                  const pl = contentEl.querySelector('.process-log');
+                  if (pl) appendProcessStep(pl, 'Running ' + data.name + '…');
                 } else if (data.type === 'tool_result') {
-                  const processLog = contentEl.querySelector('.process-log');
-                  if (processLog) appendProcessStep(processLog, 'Thinking…');
+                  const pl = contentEl.querySelector('.process-log');
+                  if (pl) appendProcessStep(pl, 'Thinking…');
                 } else if (data.type === 'recipes_changed') {
                   loadRecipes();
                 } else if (data.type === 'done') {
@@ -695,6 +815,33 @@
       } finally {
         sendBtn.disabled = false;
       }
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const text = input.value.trim();
+      const hasAttachments = pendingAttachments.length > 0;
+      if (!text && !hasAttachments) return;
+
+      input.value = '';
+      const imageDataUrls = pendingAttachments.map(a => a.dataUrl);
+      pendingAttachments.length = 0;
+      renderAttachments();
+
+      let userContent;
+      if (imageDataUrls.length === 0) {
+        userContent = text;
+      } else {
+        userContent = [
+          ...(text ? [{ type: 'text', text }] : []),
+          ...imageDataUrls.map(url => ({ type: 'image_url', image_url: { url } }))
+        ];
+      }
+      messages.push({ role: 'user', content: userContent });
+      appendMessage('user', text || '(image)', false, imageDataUrls, messages.length - 1);
+      saveCurrentMessages();
+
+      streamAssistantResponse();
     });
 
     // Recipes
