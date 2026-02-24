@@ -154,6 +154,56 @@
       background: rgba(139, 105, 20, 0.15);
       border-color: var(--border);
     }
+    .conversation-item-row {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      min-width: 0;
+    }
+    .conversation-item-row .title {
+      flex: 1;
+      text-overflow: ellipsis;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    .conversation-item-actions {
+      display: flex;
+      gap: 0.15rem;
+      opacity: 0;
+      flex-shrink: 0;
+    }
+    .conversation-item:hover .conversation-item-actions {
+      opacity: 1;
+    }
+    @media (hover: none) {
+      .conversation-item-actions { opacity: 1; }
+    }
+    .conversation-item .btn-icon {
+      padding: 0.2rem 0.4rem;
+      font-size: 0.8rem;
+      background: transparent;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      color: #888;
+    }
+    .conversation-item .btn-icon:hover {
+      background: rgba(0,0,0,0.08);
+      color: var(--ink);
+    }
+    .conversation-item .btn-icon.delete:hover { color: var(--error); }
+    .sidebar-toggle-archived {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.4rem 0;
+      font-size: 0.8rem;
+      color: #666;
+      cursor: pointer;
+      margin-top: 0.5rem;
+      flex-shrink: 0;
+    }
+    .sidebar-toggle-archived:hover { color: var(--ink); }
     .panel {
       flex: 1;
       display: flex;
@@ -502,6 +552,10 @@
     <h2 class="sidebar-title">Conversations</h2>
     <button type="button" class="btn btn-new" id="btn-new-chat">New chat</button>
     <div id="conversation-list" class="conversation-list"></div>
+    <label class="sidebar-toggle-archived" id="toggle-archived">
+      <input type="checkbox" id="show-archived-checkbox">
+      <span>Show archived</span>
+    </label>
   </div>
 
   <div class="app-shell">
@@ -611,14 +665,21 @@
     let activeConversationId = null;
     let messages = [];
 
+    let showArchived = false;
+
     function loadFromStorage() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const data = JSON.parse(raw);
           conversations = data.conversations || [];
-          if (data.activeId && conversations.some(c => c.id === data.activeId)) {
+          showArchived = !!data.showArchived;
+          const active = conversations.find(c => c.id === data.activeId);
+          const nonArchived = conversations.filter(c => !c.archived);
+          if (active && !active.archived) {
             activeConversationId = data.activeId;
+          } else if (nonArchived.length > 0) {
+            activeConversationId = nonArchived[0].id;
           } else if (conversations.length > 0) {
             activeConversationId = conversations[0].id;
           } else {
@@ -638,6 +699,7 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
         conversations,
         activeId: activeConversationId,
+        showArchived,
       }));
     }
 
@@ -667,6 +729,46 @@
       closeSidebar();
     }
 
+    function archiveConversation(id, e) {
+      e?.stopPropagation();
+      const conv = conversations.find(c => c.id === id);
+      if (!conv) return;
+      conv.archived = true;
+      if (activeConversationId === id) {
+        const nonArchived = conversations.filter(c => !c.archived);
+        activeConversationId = nonArchived.length > 0 ? nonArchived[0].id : null;
+        loadMessages();
+      }
+      saveToStorage();
+      renderConversationList();
+    }
+
+    function unarchiveConversation(id, e) {
+      e?.stopPropagation();
+      const conv = conversations.find(c => c.id === id);
+      if (!conv) return;
+      conv.archived = false;
+      saveToStorage();
+      renderConversationList();
+    }
+
+    function deleteConversation(id, e) {
+      e?.stopPropagation();
+      const conv = conversations.find(c => c.id === id);
+      if (!conv) return;
+      if (!confirm(`Delete "${conv.title}"? This cannot be undone.`)) return;
+      const idx = conversations.findIndex(c => c.id === id);
+      conversations.splice(idx, 1);
+      if (activeConversationId === id) {
+        const remaining = conversations.filter(c => !c.archived);
+        activeConversationId = remaining.length > 0 ? remaining[0].id : null;
+        if (!activeConversationId) createConversation();
+        loadMessages();
+      }
+      saveToStorage();
+      renderConversationList();
+    }
+
     function loadMessages() {
       const conv = conversations.find(c => c.id === activeConversationId);
       messages = conv ? [...conv.messages] : [];
@@ -689,12 +791,50 @@
     const conversationListEl = document.getElementById('conversation-list');
     function renderConversationList() {
       conversationListEl.innerHTML = '';
-      for (const c of conversations) {
+      const visible = conversations.filter(c => showArchived || !c.archived);
+      for (const c of visible) {
         const item = document.createElement('div');
         item.className = 'conversation-item' + (c.id === activeConversationId ? ' active' : '');
-        item.textContent = c.title;
         item.dataset.id = c.id;
-        item.addEventListener('click', () => switchConversation(c.id));
+        const row = document.createElement('div');
+        row.className = 'conversation-item-row';
+        const title = document.createElement('span');
+        title.className = 'title';
+        title.textContent = c.title;
+        const actions = document.createElement('div');
+        actions.className = 'conversation-item-actions';
+        if (c.archived) {
+          const unarchiveBtn = document.createElement('button');
+          unarchiveBtn.type = 'button';
+          unarchiveBtn.className = 'btn-icon';
+          unarchiveBtn.title = 'Unarchive';
+          unarchiveBtn.textContent = '↩';
+          unarchiveBtn.addEventListener('click', (e) => unarchiveConversation(c.id, e));
+          const deleteBtn = document.createElement('button');
+          deleteBtn.type = 'button';
+          deleteBtn.className = 'btn-icon delete';
+          deleteBtn.title = 'Delete';
+          deleteBtn.textContent = '🗑';
+          deleteBtn.addEventListener('click', (e) => deleteConversation(c.id, e));
+          actions.append(unarchiveBtn, deleteBtn);
+        } else {
+          const archiveBtn = document.createElement('button');
+          archiveBtn.type = 'button';
+          archiveBtn.className = 'btn-icon';
+          archiveBtn.title = 'Archive';
+          archiveBtn.textContent = '📥';
+          archiveBtn.addEventListener('click', (e) => archiveConversation(c.id, e));
+          const deleteBtn = document.createElement('button');
+          deleteBtn.type = 'button';
+          deleteBtn.className = 'btn-icon delete';
+          deleteBtn.title = 'Delete';
+          deleteBtn.textContent = '🗑';
+          deleteBtn.addEventListener('click', (e) => deleteConversation(c.id, e));
+          actions.append(archiveBtn, deleteBtn);
+        }
+        row.append(title, actions);
+        item.append(row);
+        item.addEventListener('click', (e) => { if (!e.target.closest('.btn-icon')) switchConversation(c.id); });
         conversationListEl.appendChild(item);
       }
     }
@@ -1149,7 +1289,14 @@
       closeSidebar();
     });
 
+    document.getElementById('show-archived-checkbox').addEventListener('change', (e) => {
+      showArchived = e.target.checked;
+      saveToStorage();
+      renderConversationList();
+    });
+
     loadFromStorage();
+    document.getElementById('show-archived-checkbox').checked = showArchived;
     if (conversations.length === 0) createConversation();
     renderConversationList();
     loadMessages();
