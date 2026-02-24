@@ -61,14 +61,35 @@
     .message .content { white-space: pre-wrap; word-break: break-word; }
     .message .thinking { color: #666; font-style: italic; }
     .message.error .content, .message .content .error { color: #c00; }
-    .chat-panel #form { display: flex; gap: 0.5rem; }
+    .chat-panel #form { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .chat-panel #form-row { display: flex; flex: 1; min-width: 0; gap: 0.5rem; }
     .chat-panel #input {
       flex: 1;
+      min-width: 0;
       padding: 0.6rem 0.75rem;
       border: 1px solid var(--border);
       border-radius: 6px;
       font-size: 0.95rem;
       font-family: inherit;
+    }
+    .chat-panel #attachments { display: flex; flex-wrap: wrap; gap: 0.5rem; width: 100%; }
+    .chat-panel .attachment { position: relative; flex-shrink: 0; }
+    .chat-panel .attachment img {
+      width: 64px; height: 64px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border);
+    }
+    .chat-panel .attachment .remove {
+      position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; padding: 0;
+      font-size: 14px; line-height: 1; background: var(--error); color: white; border: none;
+      border-radius: 50%; cursor: pointer;
+    }
+    .chat-panel .attachment .remove:hover { background: #a33; }
+    .chat-panel .btn-attach {
+      padding: 0.6rem 1rem; background: rgba(139, 105, 20, 0.15); color: var(--accent);
+      border: 1px solid var(--accent); border-radius: 6px; font-size: 0.95rem; cursor: pointer;
+    }
+    .chat-panel .btn-attach:hover { background: rgba(139, 105, 20, 0.25); }
+    .message .content img {
+      max-width: 100%; max-height: 200px; border-radius: 6px; margin-top: 0.25rem;
     }
     .chat-panel #input:focus {
       outline: none;
@@ -216,8 +237,13 @@
     <h2 class="panel-title">Chat</h2>
     <div id="messages"></div>
     <form id="form">
-      <input id="input" type="text" placeholder="Type a message..." autocomplete="off">
-      <button type="submit" class="btn-send" id="send">Send</button>
+      <div id="form-row">
+        <input id="input" type="text" placeholder="Type a message..." autocomplete="off">
+        <button type="button" class="btn-attach" id="attach-btn" title="Attach image">📎</button>
+        <button type="submit" class="btn-send" id="send">Send</button>
+      </div>
+      <input id="file-input" type="file" accept="image/jpeg,image/png,image/gif,image/webp" multiple hidden>
+      <div id="attachments"></div>
     </form>
   </div>
 
@@ -263,12 +289,20 @@
     const form = document.getElementById('form');
     const input = document.getElementById('input');
     const sendBtn = document.getElementById('send');
+    const attachBtn = document.getElementById('attach-btn');
+    const fileInput = document.getElementById('file-input');
+    const attachmentsEl = document.getElementById('attachments');
     const messages = [];
+    const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 
-    function appendMessage(role, content, isError = false) {
+    function appendMessage(role, content, isError = false, images = []) {
       const div = document.createElement('div');
       div.className = `message ${role}${isError ? ' error' : ''}`;
-      div.innerHTML = `<div class="role">${role}</div><div class="content">${escapeHtml(content)}</div>`;
+      let contentHtml = escapeHtml(content);
+      if (images.length > 0) {
+        contentHtml += images.map(src => `<img src="${escapeHtml(src)}" alt="">`).join('');
+      }
+      div.innerHTML = `<div class="role">${role}</div><div class="content">${contentHtml}</div>`;
       messagesEl.appendChild(div);
       messagesEl.scrollTop = messagesEl.scrollHeight;
       return div.querySelector('.content');
@@ -289,14 +323,63 @@
       return div.innerHTML;
     }
 
+    const pendingAttachments = [];
+
+    function renderAttachments() {
+      attachmentsEl.innerHTML = '';
+      for (let i = 0; i < pendingAttachments.length; i++) {
+        const { dataUrl } = pendingAttachments[i];
+        const div = document.createElement('div');
+        div.className = 'attachment';
+        div.innerHTML = `<img src="${dataUrl}" alt=""><button type="button" class="remove" data-i="${i}">×</button>`;
+        attachmentsEl.appendChild(div);
+      }
+    }
+
+    attachBtn.addEventListener('click', () => fileInput.click());
+
+    fileInput.addEventListener('change', () => {
+      for (const file of fileInput.files || []) {
+        if (!IMAGE_TYPES.includes(file.type)) continue;
+        const reader = new FileReader();
+        reader.onload = () => {
+          pendingAttachments.push({ file, dataUrl: reader.result });
+          renderAttachments();
+        };
+        reader.readAsDataURL(file);
+      }
+      fileInput.value = '';
+    });
+
+    attachmentsEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('.remove');
+      if (!btn) return;
+      pendingAttachments.splice(parseInt(btn.dataset.i, 10), 1);
+      renderAttachments();
+    });
+
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const text = input.value.trim();
-      if (!text) return;
+      const hasAttachments = pendingAttachments.length > 0;
+      if (!text && !hasAttachments) return;
 
       input.value = '';
-      messages.push({ role: 'user', content: text });
-      appendMessage('user', text);
+      const imageDataUrls = pendingAttachments.map(a => a.dataUrl);
+      pendingAttachments.length = 0;
+      renderAttachments();
+
+      let userContent;
+      if (imageDataUrls.length === 0) {
+        userContent = text;
+      } else {
+        userContent = [
+          ...(text ? [{ type: 'text', text }] : []),
+          ...imageDataUrls.map(url => ({ type: 'image_url', image_url: { url } }))
+        ];
+      }
+      messages.push({ role: 'user', content: userContent });
+      appendMessage('user', text || '(image)', false, imageDataUrls);
       sendBtn.disabled = true;
 
       const contentEl = createStreamingMessage('assistant');
