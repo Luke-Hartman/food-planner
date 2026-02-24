@@ -1,27 +1,27 @@
-"""Semantic search using ModernBERT embeddings.
+"""Semantic search using OpenAI embeddings.
 
-Uses nomic-ai/modernbert-embed-base via sentence-transformers. The model
-requires prefixes: search_query: for queries and search_document: for documents.
+Uses text-embedding-3-small via the OpenAI API. Embeddings are normalized,
+so cosine similarity is computed as dot product.
 """
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from openai import OpenAI
+
 if TYPE_CHECKING:
     from recipes import Recipe
 
-_MODEL = None
+_client: OpenAI | None = None
 
 
-def _get_model():  # type: () -> object
-    """Lazy-load the embedding model (downloaded on first use)."""
-    global _MODEL
-    if _MODEL is None:
-        from sentence_transformers import SentenceTransformer
-
-        _MODEL = SentenceTransformer("nomic-ai/modernbert-embed-base")
-    return _MODEL
+def _get_client() -> OpenAI:
+    """Return the OpenAI client (lazy-initialized)."""
+    global _client
+    if _client is None:
+        _client = OpenAI()
+    return _client
 
 
 def _recipe_to_document(recipe: "Recipe") -> str:
@@ -31,7 +31,12 @@ def _recipe_to_document(recipe: "Recipe") -> str:
         parts.append("\n".join(recipe["ingredients"]))
     if recipe.get("steps"):
         parts.append("\n".join(recipe["steps"]))
-    return "search_document: " + "\n\n".join(parts)
+    return "\n\n".join(parts)
+
+
+def _cosine_similarity(a: list[float], b: list[float]) -> float:
+    """Dot product of normalized vectors (equivalent to cosine similarity)."""
+    return sum(x * y for x, y in zip(a, b))
 
 
 def rank_recipes_by_similarity(recipes: list["Recipe"], query: str) -> list["Recipe"]:
@@ -47,14 +52,18 @@ def rank_recipes_by_similarity(recipes: list["Recipe"], query: str) -> list["Rec
     if not recipes or not query.strip():
         return recipes
 
-    model = _get_model()
-    query_text = "search_query: " + query.strip()
+    client = _get_client()
     doc_texts = [_recipe_to_document(r) for r in recipes]
 
-    query_emb = model.encode([query_text], convert_to_tensor=True)
-    doc_embs = model.encode(doc_texts, convert_to_tensor=True)
-    similarities = model.similarity(query_emb, doc_embs)[0]
+    response = client.embeddings.create(
+        model="text-embedding-3-small",
+        input=[query.strip()] + doc_texts,
+    )
+    embeddings = [d.embedding for d in response.data]
 
-    pairs = list(zip(recipes, similarities.tolist()))
+    query_emb = embeddings[0]
+    doc_embs = embeddings[1:]
+
+    pairs = [(recipes[i], _cosine_similarity(query_emb, doc_embs[i])) for i in range(len(recipes))]
     pairs.sort(key=lambda x: x[1], reverse=True)
     return [r for r, _ in pairs]
