@@ -732,6 +732,7 @@
       min-width: 0;
     }
     .meal-plan-meal-name { font-weight: 500; font-size: 0.95rem; }
+    .meal-plan-meal-rating { font-weight: 400; color: var(--accent); font-size: 0.85em; margin-left: 0.35rem; }
     .meal-plan-meal-tag {
       display: inline-block;
       font-size: 0.7rem;
@@ -914,6 +915,25 @@
           <label for="recipe-steps">Steps</label>
           <textarea id="recipe-steps" placeholder="One per line:&#10;Preheat oven to 350°F&#10;Mix dry ingredients"></textarea>
           <div class="list-input-hint">Enter one step per line</div>
+        </div>
+        <div class="form-group">
+          <label for="recipe-rating">Rating</label>
+          <select id="recipe-rating">
+            <option value="">No rating</option>
+            <option value="1">★ 1</option>
+            <option value="1.5">★ 1.5</option>
+            <option value="2">★★ 2</option>
+            <option value="2.5">★★ 2.5</option>
+            <option value="3">★★★ 3</option>
+            <option value="3.5">★★★ 3.5</option>
+            <option value="4">★★★★ 4</option>
+            <option value="4.5">★★★★ 4.5</option>
+            <option value="5">★★★★★ 5</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="recipe-rating-notes">Rating notes</label>
+          <input type="text" id="recipe-rating-notes" placeholder="e.g. Great for a crowd, reduce salt next time">
         </div>
         <div class="modal-actions">
           <button type="button" class="btn secondary" id="btn-cancel">Cancel</button>
@@ -1600,6 +1620,8 @@
     const recipeName = document.getElementById('recipe-name');
     const recipeIngredients = document.getElementById('recipe-ingredients');
     const recipeSteps = document.getElementById('recipe-steps');
+    const recipeRating = document.getElementById('recipe-rating');
+    const recipeRatingNotes = document.getElementById('recipe-rating-notes');
 
     function parseLines(text) {
       return text.split('\n').map(s => s.trim()).filter(Boolean);
@@ -1624,17 +1646,23 @@
         card.className = 'recipe-card';
         const ingCount = (r.ingredients || []).length;
         const stepCount = (r.steps || []).length;
+        const ratingStr = r.rating != null ? `★ ${r.rating}` : '';
+        const metaParts = [`${ingCount} ingredient${ingCount !== 1 ? 's' : ''}`, `${stepCount} step${stepCount !== 1 ? 's' : ''}`];
+        if (ratingStr) metaParts.push(ratingStr);
         const ingredientsHtml = (r.ingredients || []).length
           ? (r.ingredients || []).map((i) => `<li>${escapeHtml(i)}</li>`).join('')
           : '<li class="empty-hint">(none)</li>';
         const stepsHtml = (r.steps || []).length
           ? (r.steps || []).map((s) => `<li>${escapeHtml(s)}</li>`).join('')
           : '<li class="empty-hint">(none)</li>';
+        const ratingNotesHtml = (r.rating_notes || '').trim()
+          ? `<div class="recipe-view-section"><h3>Rating notes</h3><p>${escapeHtml(r.rating_notes)}</p></div>`
+          : '';
         card.innerHTML = `
           <div class="recipe-card-top">
             <div class="recipe-card-body">
               <h3 class="recipe-name">${escapeHtml(r.name)}</h3>
-              <div class="recipe-meta">${ingCount} ingredient${ingCount !== 1 ? 's' : ''}, ${stepCount} step${stepCount !== 1 ? 's' : ''}</div>
+              <div class="recipe-meta">${metaParts.join(', ')}</div>
             </div>
             <div class="recipe-actions">
               <button type="button" class="btn secondary btn-edit" data-id="${escapeHtml(r.id)}">Edit</button>
@@ -1642,6 +1670,7 @@
             </div>
           </div>
           <div class="recipe-card-expanded">
+            ${ratingNotesHtml}
             <div class="recipe-view-section">
               <h3>Ingredients</h3>
               <ul>${ingredientsHtml}</ul>
@@ -1665,6 +1694,8 @@
       recipeName.value = '';
       recipeIngredients.value = '';
       recipeSteps.value = '';
+      recipeRating.value = '';
+      recipeRatingNotes.value = '';
       modalOverlay.classList.remove('hidden');
       recipeName.focus();
     }
@@ -1678,6 +1709,8 @@
       recipeName.value = r.name;
       recipeIngredients.value = joinLines(r.ingredients);
       recipeSteps.value = joinLines(r.steps);
+      recipeRating.value = r.rating != null ? String(r.rating) : '';
+      recipeRatingNotes.value = r.rating_notes || '';
       modalOverlay.classList.remove('hidden');
       recipeName.focus();
     }
@@ -1689,10 +1722,13 @@
     recipeForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const id = recipeId.value;
+      const ratingVal = recipeRating.value;
       const payload = {
         name: recipeName.value.trim(),
         ingredients: parseLines(recipeIngredients.value),
         steps: parseLines(recipeSteps.value),
+        rating: ratingVal ? parseFloat(ratingVal) : null,
+        rating_notes: recipeRatingNotes.value.trim(),
       };
       const btnSave = document.getElementById('btn-save');
       btnSave.disabled = true;
@@ -1931,12 +1967,13 @@
               const ent = entries[i];
               const recipe = await getRecipe(ent.recipe_id);
               const name = recipe ? recipe.name : 'Unknown recipe';
+              const ratingStr = recipe && recipe.rating != null ? `★ ${recipe.rating}` : '';
               const mealDiv = document.createElement('div');
               mealDiv.className = 'meal-plan-meal';
               mealDiv.innerHTML = `
                 <div class="meal-plan-meal-thumb"></div>
                 <div class="meal-plan-meal-info">
-                  <div class="meal-plan-meal-name">${escapeHtml(name)}</div>
+                  <div class="meal-plan-meal-name">${escapeHtml(name)}${ratingStr ? ` <span class="meal-plan-meal-rating">${escapeHtml(ratingStr)}</span>` : ''}</div>
                   <span class="meal-plan-meal-tag ${escapeHtml(ent.meal_type)}">${escapeHtml(ent.meal_type.charAt(0).toUpperCase() + ent.meal_type.slice(1))}</span>
                 </div>
                 <div class="meal-plan-meal-actions">

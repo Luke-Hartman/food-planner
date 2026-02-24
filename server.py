@@ -70,6 +70,14 @@ RECIPE_TOOLS = [
                         "items": {"type": "string"},
                         "description": "List of steps, one per line.",
                     },
+                    "rating": {
+                        "type": "number",
+                        "description": "Rating 1–5 (half steps allowed, e.g. 3.5). Omit if unrated.",
+                    },
+                    "rating_notes": {
+                        "type": "string",
+                        "description": "Optional notes about the recipe.",
+                    },
                 },
                 "required": ["name"],
             },
@@ -94,6 +102,14 @@ RECIPE_TOOLS = [
                         "type": "array",
                         "items": {"type": "string"},
                         "description": "List of steps, one per line.",
+                    },
+                    "rating": {
+                        "type": "number",
+                        "description": "Rating 1–5 (half steps allowed). Omit to leave unchanged.",
+                    },
+                    "rating_notes": {
+                        "type": "string",
+                        "description": "Optional notes about the recipe.",
                     },
                 },
                 "required": ["recipe_id", "name"],
@@ -159,6 +175,8 @@ def api_create_recipe() -> tuple:
         name=data["name"],
         ingredients=data.get("ingredients", []),
         steps=data.get("steps", []),
+        rating=data.get("rating"),
+        rating_notes=data.get("rating_notes") or "",
     )
     return jsonify(recipe), 201
 
@@ -178,11 +196,16 @@ def api_update_recipe(recipe_id: str) -> tuple:
     data = request.get_json()
     if not data or "name" not in data:
         return jsonify({"error": "name is required"}), 400
+    existing = get_recipe(recipe_id)
+    rating = data["rating"] if "rating" in data else (existing["rating"] if existing else None)
+    rating_notes = data["rating_notes"] if "rating_notes" in data else (existing.get("rating_notes", "") if existing else "")
     recipe = update_recipe(
         recipe_id=recipe_id,
         name=data["name"],
         ingredients=data.get("ingredients", []),
         steps=data.get("steps", []),
+        rating=rating,
+        rating_notes=rating_notes,
     )
     if recipe is None:
         return jsonify({"error": "recipe not found"}), 404
@@ -263,14 +286,22 @@ def _execute_tool(name: str, arguments: dict) -> tuple[object, bool]:
             name=args.get("name", ""),
             ingredients=_normalize_list_arg(args.get("ingredients")),
             steps=_normalize_list_arg(args.get("steps")),
+            rating=args.get("rating"),
+            rating_notes=args.get("rating_notes") or "",
         )
         return recipe, True
     if name == "update_recipe":
+        recipe_id = args.get("recipe_id", "")
+        existing = get_recipe(recipe_id)
+        rating = args["rating"] if "rating" in args else (existing["rating"] if existing else None)
+        rating_notes = args["rating_notes"] if "rating_notes" in args else (existing.get("rating_notes", "") if existing else "")
         recipe = update_recipe(
-            recipe_id=args.get("recipe_id", ""),
+            recipe_id=recipe_id,
             name=args.get("name", ""),
             ingredients=_normalize_list_arg(args.get("ingredients")),
             steps=_normalize_list_arg(args.get("steps")),
+            rating=rating,
+            rating_notes=rating_notes,
         )
         return recipe if recipe is not None else {"error": "Recipe not found"}, recipe is not None
     if name == "delete_recipe":

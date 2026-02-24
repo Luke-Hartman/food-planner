@@ -1,7 +1,8 @@
 """Recipe storage using JSON files.
 
 Each recipe is stored as a single JSON file in the recipes directory.
-A recipe has: id, name, ingredients (list of strings), steps (list of strings).
+A recipe has: id, name, ingredients (list of strings), steps (list of strings),
+optional rating (1–5, half steps, or None), and optional rating_notes (string).
 """
 
 from __future__ import annotations
@@ -14,6 +15,18 @@ from typing import TypedDict
 RECIPES_DIR = Path(__file__).parent / "recipes"
 
 
+def _parse_rating(val: object) -> float | None:
+    """Parse and validate rating. Returns 1.0–5.0 (half steps) or None."""
+    if val is None:
+        return None
+    try:
+        r = float(val)
+    except (TypeError, ValueError):
+        return None
+    r = round(r * 2) / 2
+    return r if 1 <= r <= 5 else None
+
+
 class Recipe(TypedDict):
     """Recipe data structure."""
 
@@ -21,6 +34,8 @@ class Recipe(TypedDict):
     name: str
     ingredients: list[str]
     steps: list[str]
+    rating: float | None
+    rating_notes: str
 
 
 def _ensure_recipes_dir() -> Path:
@@ -48,6 +63,8 @@ def list_recipes() -> list[Recipe]:
                         name=data["name"],
                         ingredients=data.get("ingredients", []),
                         steps=data.get("steps", []),
+                        rating=_parse_rating(data.get("rating")),
+                        rating_notes=data.get("rating_notes") or "",
                     )
                 )
         except (json.JSONDecodeError, OSError):
@@ -68,12 +85,21 @@ def get_recipe(recipe_id: str) -> Recipe | None:
             name=data["name"],
             ingredients=data.get("ingredients", []),
             steps=data.get("steps", []),
+            rating=_parse_rating(data.get("rating")),
+            rating_notes=data.get("rating_notes") or "",
         )
     except (json.JSONDecodeError, OSError, KeyError):
         return None
 
 
-def create_recipe(name: str, ingredients: list[str], steps: list[str]) -> Recipe:
+def create_recipe(
+    name: str,
+    ingredients: list[str],
+    steps: list[str],
+    *,
+    rating: float | None = None,
+    rating_notes: str = "",
+) -> Recipe:
     """Create a new recipe and return it."""
     recipe_id = str(uuid.uuid4())
     recipe: Recipe = {
@@ -81,6 +107,8 @@ def create_recipe(name: str, ingredients: list[str], steps: list[str]) -> Recipe
         "name": name.strip(),
         "ingredients": [s.strip() for s in ingredients if s.strip()],
         "steps": [s.strip() for s in steps if s.strip()],
+        "rating": _parse_rating(rating),
+        "rating_notes": (rating_notes or "").strip(),
     }
     path = _path_for_id(recipe_id)
     _ensure_recipes_dir()
@@ -93,6 +121,9 @@ def update_recipe(
     name: str,
     ingredients: list[str],
     steps: list[str],
+    *,
+    rating: float | None = None,
+    rating_notes: str = "",
 ) -> Recipe | None:
     """Update an existing recipe. Returns the recipe or None if not found."""
     if get_recipe(recipe_id) is None:
@@ -102,6 +133,8 @@ def update_recipe(
         "name": name.strip(),
         "ingredients": [s.strip() for s in ingredients if s.strip()],
         "steps": [s.strip() for s in steps if s.strip()],
+        "rating": _parse_rating(rating),
+        "rating_notes": (rating_notes or "").strip(),
     }
     path = _path_for_id(recipe_id)
     path.write_text(json.dumps(recipe, indent=2), encoding="utf-8")
