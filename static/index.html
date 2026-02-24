@@ -3,81 +3,266 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Chat</title>
+  <title>Food Planner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
     * { box-sizing: border-box; }
+    :root {
+      --paper: #f7f3eb;
+      --ink: #2c2416;
+      --accent: #8b6914;
+      --accent-hover: #6b5010;
+      --chat-accent: #0066cc;
+      --chat-accent-hover: #0052a3;
+      --border: #ddd5c4;
+      --error: #c44;
+    }
+    html, body { height: 100%; margin: 0; }
     body {
-      font-family: system-ui, -apple-system, sans-serif;
-      max-width: 640px;
-      margin: 0 auto;
-      padding: 1rem;
-      min-height: 100vh;
+      font-family: 'DM Sans', system-ui, sans-serif;
+      background: var(--paper);
+      color: var(--ink);
+      display: flex;
+      overflow: hidden;
+    }
+    .panel {
+      flex: 1;
+      min-width: 280px;
       display: flex;
       flex-direction: column;
+      padding: 1rem;
+      overflow: hidden;
+      border-right: 1px solid var(--border);
     }
-    #messages {
+    .panel:last-child { border-right: none; }
+    .panel-title {
+      font-family: 'Cormorant Garamond', serif;
+      font-weight: 600;
+      font-size: 1.25rem;
+      margin: 0 0 0.75rem;
+    }
+
+    /* Chat panel */
+    .chat-panel #messages {
       flex: 1;
       overflow-y: auto;
-      margin-bottom: 1rem;
       padding: 1rem;
       background: #f5f5f5;
       border-radius: 8px;
-      min-height: 300px;
+      margin-bottom: 0.75rem;
+      min-height: 150px;
     }
-    .message {
-      margin-bottom: 1rem;
-    }
-    .message.user { color: #0066cc; }
+    .message { margin-bottom: 1rem; }
+    .message.user { color: var(--chat-accent); }
     .message.assistant { color: #333; }
     .message .role { font-weight: 600; font-size: 0.875rem; margin-bottom: 0.25rem; }
     .message .content { white-space: pre-wrap; word-break: break-word; }
-    .message .thinking {
-      color: #666;
-      font-style: italic;
-    }
-    .message.error .content,
-    .message .content .error { color: #c00; }
-    #form {
-      display: flex;
-      gap: 0.5rem;
-    }
-    #input {
+    .message .thinking { color: #666; font-style: italic; }
+    .message.error .content, .message .content .error { color: #c00; }
+    .chat-panel #form { display: flex; gap: 0.5rem; }
+    .chat-panel #input {
       flex: 1;
-      padding: 0.75rem 1rem;
-      border: 1px solid #ccc;
-      border-radius: 8px;
-      font-size: 1rem;
+      padding: 0.6rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.95rem;
+      font-family: inherit;
     }
-    #input:focus {
+    .chat-panel #input:focus {
       outline: none;
-      border-color: #0066cc;
+      border-color: var(--chat-accent);
     }
-    button {
-      padding: 0.75rem 1.25rem;
-      background: #0066cc;
+    .chat-panel .btn-send {
+      padding: 0.6rem 1rem;
+      background: var(--chat-accent);
       color: white;
       border: none;
-      border-radius: 8px;
-      font-size: 1rem;
+      border-radius: 6px;
+      font-size: 0.95rem;
       cursor: pointer;
+      font-weight: 500;
     }
-    button:hover { background: #0052a3; }
-    button:disabled { background: #999; cursor: not-allowed; }
+    .chat-panel .btn-send:hover { background: var(--chat-accent-hover); }
+    .chat-panel .btn-send:disabled { background: #999; cursor: not-allowed; }
+
+    /* Recipe panel */
+    .recipe-panel .toolbar { margin-bottom: 0.75rem; }
+    .recipe-panel .btn {
+      font-family: inherit;
+      font-size: 0.85rem;
+      padding: 0.4rem 0.75rem;
+      background: var(--accent);
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    .recipe-panel .btn:hover { background: var(--accent-hover); }
+    .recipe-panel .btn.secondary {
+      background: transparent;
+      color: var(--accent);
+      border: 1px solid var(--accent);
+    }
+    .recipe-panel .btn.secondary:hover { background: rgba(139, 105, 20, 0.1); }
+    .recipe-panel .btn.danger { background: var(--error); }
+    .recipe-panel .btn.danger:hover { background: #a33; }
+    .recipe-panel .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .recipe-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .recipe-card {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.75rem 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-shrink: 0;
+    }
+    .recipe-card:hover {
+      border-color: var(--accent);
+      box-shadow: 0 2px 6px rgba(139, 105, 20, 0.08);
+    }
+    .recipe-name {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin: 0;
+    }
+    .recipe-meta { font-size: 0.8rem; color: #666; margin-top: 0.15rem; }
+    .recipe-actions { display: flex; gap: 0.35rem; }
+    .recipe-actions .btn { padding: 0.25rem 0.5rem; font-size: 0.8rem; }
+    .empty-state {
+      text-align: center;
+      padding: 2rem 1rem;
+      color: #888;
+      font-size: 0.9rem;
+      font-style: italic;
+    }
+    .loading { opacity: 0.6; pointer-events: none; }
+
+    /* Modal */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 1rem;
+    }
+    .modal-overlay.hidden { display: none; }
+    .modal {
+      background: white;
+      border-radius: 10px;
+      padding: 1.5rem;
+      max-width: 420px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.15);
+    }
+    .modal h2 {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.35rem;
+      margin: 0 0 1rem;
+    }
+    .form-group { margin-bottom: 0.9rem; }
+    .form-group label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 500;
+      margin-bottom: 0.3rem;
+    }
+    .form-group input,
+    .form-group textarea {
+      width: 100%;
+      padding: 0.5rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 0.95rem;
+    }
+    .form-group input:focus,
+    .form-group textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    .form-group textarea {
+      min-height: 70px;
+      resize: vertical;
+    }
+    .list-input-hint { font-size: 0.75rem; color: #666; margin-top: 0.2rem; }
+    .modal-actions {
+      display: flex;
+      gap: 0.5rem;
+      justify-content: flex-end;
+      margin-top: 1rem;
+    }
   </style>
 </head>
 <body>
-  <div id="messages"></div>
-  <form id="form">
-    <input id="input" type="text" placeholder="Type a message..." autocomplete="off">
-    <button type="submit" id="send">Send</button>
-  </form>
+  <div class="panel chat-panel">
+    <h2 class="panel-title">Chat</h2>
+    <div id="messages"></div>
+    <form id="form">
+      <input id="input" type="text" placeholder="Type a message..." autocomplete="off">
+      <button type="submit" class="btn-send" id="send">Send</button>
+    </form>
+  </div>
+
+  <div class="panel recipe-panel">
+    <h2 class="panel-title">Recipes</h2>
+    <div class="toolbar">
+      <button type="button" class="btn" id="btn-new">New recipe</button>
+    </div>
+    <div id="recipe-list" class="recipe-list"></div>
+    <div id="empty-state" class="empty-state hidden">No recipes yet. Add one to get started.</div>
+  </div>
+
+  <div id="modal-overlay" class="modal-overlay hidden">
+    <div class="modal">
+      <h2 id="modal-title">New recipe</h2>
+      <form id="recipe-form">
+        <input type="hidden" id="recipe-id">
+        <div class="form-group">
+          <label for="recipe-name">Name</label>
+          <input type="text" id="recipe-name" required placeholder="e.g. Chocolate Chip Cookies">
+        </div>
+        <div class="form-group">
+          <label for="recipe-ingredients">Ingredients</label>
+          <textarea id="recipe-ingredients" placeholder="One per line:&#10;2 cups flour&#10;1 cup sugar"></textarea>
+          <div class="list-input-hint">Enter one ingredient per line</div>
+        </div>
+        <div class="form-group">
+          <label for="recipe-steps">Steps</label>
+          <textarea id="recipe-steps" placeholder="One per line:&#10;Preheat oven to 350°F&#10;Mix dry ingredients"></textarea>
+          <div class="list-input-hint">Enter one step per line</div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn secondary" id="btn-cancel">Cancel</button>
+          <button type="submit" class="btn" id="btn-save">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <script>
+    // Chat
     const messagesEl = document.getElementById('messages');
     const form = document.getElementById('form');
     const input = document.getElementById('input');
     const sendBtn = document.getElementById('send');
-
     const messages = [];
 
     function appendMessage(role, content, isError = false) {
@@ -112,7 +297,6 @@
       input.value = '';
       messages.push({ role: 'user', content: text });
       appendMessage('user', text);
-
       sendBtn.disabled = true;
 
       const contentEl = createStreamingMessage('assistant');
@@ -122,7 +306,7 @@
         const res = await fetch('/api/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ messages })
+          body: JSON.stringify({ messages }),
         });
 
         if (!res.ok) {
@@ -140,11 +324,9 @@
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
-
           buffer += decoder.decode(value, { stream: true });
           const lines = buffer.split('\n');
           buffer = lines.pop() || '';
-
           for (const line of lines) {
             if (line.startsWith('data: ')) {
               const jsonStr = line.slice(6);
@@ -152,9 +334,7 @@
               try {
                 const data = JSON.parse(jsonStr);
                 if (data.type === 'content') {
-                  if (fullContent === '') {
-                    contentEl.textContent = '';
-                  }
+                  if (fullContent === '') contentEl.textContent = '';
                   fullContent += data.delta;
                   contentEl.textContent = fullContent;
                   messagesEl.scrollTop = messagesEl.scrollHeight;
@@ -168,7 +348,6 @@
             }
           }
         }
-
         if (fullContent === '' && !contentEl.querySelector('.error')) {
           contentEl.textContent = '(No response)';
         }
@@ -179,6 +358,141 @@
         sendBtn.disabled = false;
       }
     });
+
+    // Recipes
+    const listEl = document.getElementById('recipe-list');
+    const emptyEl = document.getElementById('empty-state');
+    const modalOverlay = document.getElementById('modal-overlay');
+    const modalTitle = document.getElementById('modal-title');
+    const recipeForm = document.getElementById('recipe-form');
+    const recipeId = document.getElementById('recipe-id');
+    const recipeName = document.getElementById('recipe-name');
+    const recipeIngredients = document.getElementById('recipe-ingredients');
+    const recipeSteps = document.getElementById('recipe-steps');
+
+    function parseLines(text) {
+      return text.split('\n').map(s => s.trim()).filter(Boolean);
+    }
+
+    function joinLines(arr) {
+      return Array.isArray(arr) ? arr.join('\n') : '';
+    }
+
+    async function fetchRecipes() {
+      const res = await fetch('/api/recipes');
+      if (!res.ok) throw new Error('Failed to load recipes');
+      return res.json();
+    }
+
+    function renderList(recipes) {
+      listEl.innerHTML = '';
+      emptyEl.classList.toggle('hidden', recipes.length > 0);
+      for (const r of recipes) {
+        const card = document.createElement('div');
+        card.className = 'recipe-card';
+        const ingCount = (r.ingredients || []).length;
+        const stepCount = (r.steps || []).length;
+        card.innerHTML = `
+          <div>
+            <h3 class="recipe-name">${escapeHtml(r.name)}</h3>
+            <div class="recipe-meta">${ingCount} ingredient${ingCount !== 1 ? 's' : ''}, ${stepCount} step${stepCount !== 1 ? 's' : ''}</div>
+          </div>
+          <div class="recipe-actions">
+            <button type="button" class="btn secondary btn-edit" data-id="${escapeHtml(r.id)}">Edit</button>
+            <button type="button" class="btn danger btn-delete" data-id="${escapeHtml(r.id)}">Delete</button>
+          </div>
+        `;
+        card.querySelector('.btn-edit').addEventListener('click', () => openEdit(r.id));
+        card.querySelector('.btn-delete').addEventListener('click', () => confirmDelete(r));
+        listEl.appendChild(card);
+      }
+    }
+
+    function openNew() {
+      modalTitle.textContent = 'New recipe';
+      recipeId.value = '';
+      recipeName.value = '';
+      recipeIngredients.value = '';
+      recipeSteps.value = '';
+      modalOverlay.classList.remove('hidden');
+      recipeName.focus();
+    }
+
+    async function openEdit(id) {
+      const res = await fetch(`/api/recipes/${id}`);
+      if (!res.ok) throw new Error('Recipe not found');
+      const r = await res.json();
+      modalTitle.textContent = 'Edit recipe';
+      recipeId.value = r.id;
+      recipeName.value = r.name;
+      recipeIngredients.value = joinLines(r.ingredients);
+      recipeSteps.value = joinLines(r.steps);
+      modalOverlay.classList.remove('hidden');
+      recipeName.focus();
+    }
+
+    function closeModal() {
+      modalOverlay.classList.add('hidden');
+    }
+
+    recipeForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = recipeId.value;
+      const payload = {
+        name: recipeName.value.trim(),
+        ingredients: parseLines(recipeIngredients.value),
+        steps: parseLines(recipeSteps.value),
+      };
+      const btnSave = document.getElementById('btn-save');
+      btnSave.disabled = true;
+      try {
+        const url = id ? `/api/recipes/${id}` : '/api/recipes';
+        const method = id ? 'PUT' : 'POST';
+        const res = await fetch(url, {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          alert(err.error || 'Failed to save');
+          return;
+        }
+        closeModal();
+        loadRecipes();
+      } finally {
+        btnSave.disabled = false;
+      }
+    });
+
+    async function confirmDelete(recipe) {
+      if (!confirm(`Delete "${recipe.name}"?`)) return;
+      const res = await fetch(`/api/recipes/${recipe.id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error('Failed to delete');
+      loadRecipes();
+    }
+
+    document.getElementById('btn-new').addEventListener('click', openNew);
+    document.getElementById('btn-cancel').addEventListener('click', closeModal);
+    modalOverlay.addEventListener('click', (e) => {
+      if (e.target === modalOverlay) closeModal();
+    });
+
+    async function loadRecipes() {
+      const container = listEl.closest('.panel');
+      container.classList.add('loading');
+      try {
+        const recipes = await fetchRecipes();
+        renderList(recipes);
+      } catch (err) {
+        emptyEl.textContent = 'Error loading recipes. ' + err.message;
+        emptyEl.classList.remove('hidden');
+      } finally {
+        container.classList.remove('loading');
+      }
+    }
+
+    loadRecipes();
   </script>
 </body>
 </html>

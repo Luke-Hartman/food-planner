@@ -1,10 +1,18 @@
-"""Minimal Flask server for chat with GPT-5."""
+"""Minimal Flask server for chat with GPT-5 and recipe management."""
 
 import json
 import os
-from flask import Flask, request, jsonify, send_from_directory, Response, stream_with_context
+from flask import Flask, redirect, request, jsonify, send_from_directory, Response, stream_with_context
 from dotenv import load_dotenv
 from openai import OpenAI
+
+from recipes import (
+    create_recipe,
+    delete_recipe,
+    get_recipe,
+    list_recipes,
+    update_recipe,
+)
 
 load_dotenv()
 
@@ -17,6 +25,66 @@ MODEL = os.getenv("OPENAI_MODEL", "gpt-5")
 def index() -> str:
     """Serve the chat frontend."""
     return send_from_directory("static", "index.html")
+
+
+@app.route("/recipes")
+def recipes_page() -> Response:
+    """Redirect to main page (recipes are shown in the split layout)."""
+    return redirect("/")
+
+
+@app.route("/api/recipes", methods=["GET"])
+def api_list_recipes() -> tuple:
+    """List all recipes."""
+    return jsonify(list_recipes())
+
+
+@app.route("/api/recipes", methods=["POST"])
+def api_create_recipe() -> tuple:
+    """Create a new recipe."""
+    data = request.get_json()
+    if not data or "name" not in data:
+        return jsonify({"error": "name is required"}), 400
+    recipe = create_recipe(
+        name=data["name"],
+        ingredients=data.get("ingredients", []),
+        steps=data.get("steps", []),
+    )
+    return jsonify(recipe), 201
+
+
+@app.route("/api/recipes/<recipe_id>", methods=["GET"])
+def api_get_recipe(recipe_id: str) -> tuple:
+    """Get a single recipe by ID."""
+    recipe = get_recipe(recipe_id)
+    if recipe is None:
+        return jsonify({"error": "recipe not found"}), 404
+    return jsonify(recipe)
+
+
+@app.route("/api/recipes/<recipe_id>", methods=["PUT"])
+def api_update_recipe(recipe_id: str) -> tuple:
+    """Update an existing recipe."""
+    data = request.get_json()
+    if not data or "name" not in data:
+        return jsonify({"error": "name is required"}), 400
+    recipe = update_recipe(
+        recipe_id=recipe_id,
+        name=data["name"],
+        ingredients=data.get("ingredients", []),
+        steps=data.get("steps", []),
+    )
+    if recipe is None:
+        return jsonify({"error": "recipe not found"}), 404
+    return jsonify(recipe)
+
+
+@app.route("/api/recipes/<recipe_id>", methods=["DELETE"])
+def api_delete_recipe(recipe_id: str) -> tuple:
+    """Delete a recipe."""
+    if not delete_recipe(recipe_id):
+        return jsonify({"error": "recipe not found"}), 404
+    return "", 204
 
 
 def _stream_chat(messages: list) -> None:

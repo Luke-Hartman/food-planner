@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Recipe Database</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    :root {
+      --paper: #f7f3eb;
+      --ink: #2c2416;
+      --accent: #8b6914;
+      --accent-hover: #6b5010;
+      --border: #ddd5c4;
+      --error: #c44;
+    }
+    body {
+      font-family: 'DM Sans', system-ui, sans-serif;
+      background: var(--paper);
+      color: var(--ink);
+      margin: 0;
+      padding: 2rem;
+      min-height: 100vh;
+      background-image: radial-gradient(circle at 20% 80%, rgba(139, 105, 20, 0.05) 0%, transparent 50%);
+    }
+    h1 {
+      font-family: 'Cormorant Garamond', serif;
+      font-weight: 600;
+      font-size: 2.25rem;
+      margin: 0 0 1.5rem;
+      color: var(--ink);
+    }
+    .layout {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    .toolbar {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1.5rem;
+      flex-wrap: wrap;
+    }
+    .btn {
+      font-family: inherit;
+      font-size: 0.9rem;
+      padding: 0.5rem 1rem;
+      background: var(--accent);
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    .btn:hover { background: var(--accent-hover); }
+    .btn.secondary {
+      background: transparent;
+      color: var(--accent);
+      border: 1px solid var(--accent);
+    }
+    .btn.secondary:hover { background: rgba(139, 105, 20, 0.1); }
+    .btn.danger {
+      background: var(--error);
+    }
+    .btn.danger:hover { background: #a33; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .recipe-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    .recipe-card {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .recipe-card:hover {
+      border-color: var(--accent);
+      box-shadow: 0 2px 8px rgba(139, 105, 20, 0.08);
+    }
+    .recipe-name {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.25rem;
+      font-weight: 600;
+      margin: 0;
+    }
+    .recipe-meta {
+      font-size: 0.85rem;
+      color: #666;
+      margin-top: 0.25rem;
+    }
+    .recipe-actions {
+      display: flex;
+      gap: 0.5rem;
+    }
+    .recipe-actions .btn { padding: 0.35rem 0.75rem; font-size: 0.85rem; }
+
+    .empty-state {
+      text-align: center;
+      padding: 3rem 1rem;
+      color: #888;
+      font-style: italic;
+    }
+
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 1rem;
+    }
+    .modal-overlay.hidden { display: none; }
+    .modal {
+      background: white;
+      border-radius: 10px;
+      padding: 1.5rem;
+      max-width: 480px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.15);
+    }
+    .modal h2 {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.5rem;
+      margin: 0 0 1rem;
+    }
+    .form-group {
+      margin-bottom: 1rem;
+    }
+    .form-group label {
+      display: block;
+      font-size: 0.9rem;
+      font-weight: 500;
+      margin-bottom: 0.35rem;
+    }
+    .form-group input,
+    .form-group textarea {
+      width: 100%;
+      padding: 0.5rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 1rem;
+    }
+    .form-group input:focus,
+    .form-group textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    .form-group textarea {
+      min-height: 80px;
+      resize: vertical;
+    }
+    .list-input-hint {
+      font-size: 0.8rem;
+      color: #666;
+      margin-top: 0.25rem;
+    }
+    .modal-actions {
+      display: flex;
+      gap: 0.5rem;
+      justify-content: flex-end;
+      margin-top: 1.25rem;
+    }
+
+    .loading { opacity: 0.6; pointer-events: none; }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <nav style="margin-bottom: 0.5rem; font-size: 0.9rem;">
+      <a href="/" style="color: var(--accent); text-decoration: none;">← Chat</a>
+    </nav>
+    <h1>Recipes</h1>
+    <div class="toolbar">
+      <button type="button" class="btn" id="btn-new">New recipe</button>
+    </div>
+    <div id="recipe-list" class="recipe-list"></div>
+    <div id="empty-state" class="empty-state hidden">No recipes yet. Add one to get started.</div>
+  </div>
+
+  <div id="modal-overlay" class="modal-overlay hidden">
+    <div class="modal">
+      <h2 id="modal-title">New recipe</h2>
+      <form id="recipe-form">
+        <input type="hidden" id="recipe-id">
+        <div class="form-group">
+          <label for="recipe-name">Name</label>
+          <input type="text" id="recipe-name" required placeholder="e.g. Chocolate Chip Cookies">
+        </div>
+        <div class="form-group">
+          <label for="recipe-ingredients">Ingredients</label>
+          <textarea id="recipe-ingredients" placeholder="One per line:&#10;2 cups flour&#10;1 cup sugar"></textarea>
+          <div class="list-input-hint">Enter one ingredient per line</div>
+        </div>
+        <div class="form-group">
+          <label for="recipe-steps">Steps</label>
+          <textarea id="recipe-steps" placeholder="One per line:&#10;Preheat oven to 350°F&#10;Mix dry ingredients"></textarea>
+          <div class="list-input-hint">Enter one step per line</div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn secondary" id="btn-cancel">Cancel</button>
+          <button type="submit" class="btn" id="btn-save">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const listEl = document.getElementById('recipe-list');
+    const emptyEl = document.getElementById('empty-state');
+    const modalOverlay = document.getElementById('modal-overlay');
+    const modalTitle = document.getElementById('modal-title');
+    const recipeForm = document.getElementById('recipe-form');
+    const recipeId = document.getElementById('recipe-id');
+    const recipeName = document.getElementById('recipe-name');
+    const recipeIngredients = document.getElementById('recipe-ingredients');
+    const recipeSteps = document.getElementById('recipe-steps');
+
+    function parseLines(text) {
+      return text.split('\n').map(s => s.trim()).filter(Boolean);
+    }
+
+    function joinLines(arr) {
+      return Array.isArray(arr) ? arr.join('\n') : '';
+    }
+
+    async function fetchRecipes() {
+      const res = await fetch('/api/recipes');
+      if (!res.ok) throw new Error('Failed to load recipes');
+      return res.json();
+    }
+
+    function renderList(recipes) {
+      listEl.innerHTML = '';
+      emptyEl.classList.toggle('hidden', recipes.length > 0);
+      for (const r of recipes) {
+        const card = document.createElement('div');
+        card.className = 'recipe-card';
+        const ingCount = (r.ingredients || []).length;
+        const stepCount = (r.steps || []).length;
+        card.innerHTML = `
+          <div>
+            <h3 class="recipe-name">${escapeHtml(r.name)}</h3>
+            <div class="recipe-meta">${ingCount} ingredient${ingCount !== 1 ? 's' : ''}, ${stepCount} step${stepCount !== 1 ? 's' : ''}</div>
+          </div>
+          <div class="recipe-actions">
+            <button type="button" class="btn secondary btn-edit" data-id="${escapeHtml(r.id)}">Edit</button>
+            <button type="button" class="btn danger btn-delete" data-id="${escapeHtml(r.id)}">Delete</button>
+          </div>
+        `;
+        card.querySelector('.btn-edit').addEventListener('click', () => openEdit(r.id));
+        card.querySelector('.btn-delete').addEventListener('click', () => confirmDelete(r));
+        listEl.appendChild(card);
+      }
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function openNew() {
+      modalTitle.textContent = 'New recipe';
+      recipeId.value = '';
+      recipeName.value = '';
+      recipeIngredients.value = '';
+      recipeSteps.value = '';
+      modalOverlay.classList.remove('hidden');
+      recipeName.focus();
+    }
+
+    async function openEdit(id) {
+      const res = await fetch(`/api/recipes/${id}`);
+      if (!res.ok) throw new Error('Recipe not found');
+      const r = await res.json();
+      modalTitle.textContent = 'Edit recipe';
+      recipeId.value = r.id;
+      recipeName.value = r.name;
+      recipeIngredients.value = joinLines(r.ingredients);
+      recipeSteps.value = joinLines(r.steps);
+      modalOverlay.classList.remove('hidden');
+      recipeName.focus();
+    }
+
+    function closeModal() {
+      modalOverlay.classList.add('hidden');
+    }
+
+    recipeForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = recipeId.value;
+      const payload = {
+        name: recipeName.value.trim(),
+        ingredients: parseLines(recipeIngredients.value),
+        steps: parseLines(recipeSteps.value),
+      };
+      const btnSave = document.getElementById('btn-save');
+      btnSave.disabled = true;
+      try {
+        const url = id ? `/api/recipes/${id}` : '/api/recipes';
+        const method = id ? 'PUT' : 'POST';
+        const res = await fetch(url, {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          alert(err.error || 'Failed to save');
+          return;
+        }
+        closeModal();
+        loadRecipes();
+      } finally {
+        btnSave.disabled = false;
+      }
+    });
+
+    async function confirmDelete(recipe) {
+      if (!confirm(`Delete "${recipe.name}"?`)) return;
+      const res = await fetch(`/api/recipes/${recipe.id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error('Failed to delete');
+      loadRecipes();
+    }
+
+    document.getElementById('btn-new').addEventListener('click', openNew);
+    document.getElementById('btn-cancel').addEventListener('click', closeModal);
+    modalOverlay.addEventListener('click', (e) => {
+      if (e.target === modalOverlay) closeModal();
+    });
+
+    async function loadRecipes() {
+      listEl.parentElement.classList.add('loading');
+      try {
+        const recipes = await fetchRecipes();
+        renderList(recipes);
+      } catch (err) {
+        emptyEl.textContent = 'Error loading recipes. ' + err.message;
+        emptyEl.classList.remove('hidden');
+      } finally {
+        listEl.parentElement.classList.remove('loading');
+      }
+    }
+
+    loadRecipes();
+  </script>
+</body>
+</html>
