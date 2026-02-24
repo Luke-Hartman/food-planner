@@ -590,6 +590,224 @@
     .recipe-card-expanded .recipe-view-section li { margin-bottom: 0.2rem; }
     .recipe-card-expanded .recipe-view-section .empty-hint { color: #888; font-style: italic; }
     .recipe-card .recipe-card-body { cursor: pointer; flex: 1; min-width: 0; }
+
+    /* Meal plan panel */
+    .meal-plan-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      min-height: 0;
+    }
+    .meal-plan-header {
+      flex-shrink: 0;
+    }
+    .week-nav {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      flex-shrink: 0;
+    }
+    .meal-plan-panel .btn-add-groceries {
+      flex-shrink: 0;
+    }
+    .btn-week-arrow {
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      font-size: 1.5rem;
+      font-weight: 300;
+      line-height: 1;
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      cursor: pointer;
+      color: var(--ink);
+    }
+    .btn-week-arrow:hover {
+      background: rgba(139, 105, 20, 0.08);
+      border-color: var(--accent);
+    }
+    .week-range {
+      font-size: 0.95rem;
+      font-weight: 500;
+      min-width: 180px;
+      text-align: center;
+    }
+    .btn-add-groceries {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      width: 100%;
+      padding: 0.6rem 1rem;
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 500;
+      background: var(--accent);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .btn-add-groceries:hover { background: var(--accent-hover); }
+    .meal-plan-days {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    .meal-plan-day {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .meal-plan-day-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.6rem 1rem;
+      background: #faf8f5;
+      border-bottom: 1px solid var(--border);
+    }
+    .meal-plan-day-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin: 0;
+    }
+    .meal-plan-day-title .today-badge {
+      color: var(--accent);
+      font-weight: 500;
+      margin-right: 0.35rem;
+    }
+    .meal-plan-day-actions {
+      display: flex;
+      gap: 0.25rem;
+    }
+    .meal-plan-day-actions .btn-icon {
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 1.1rem;
+      color: #666;
+    }
+    .meal-plan-day-actions .btn-icon:hover {
+      background: rgba(139, 105, 20, 0.1);
+      color: var(--accent);
+    }
+    .meal-plan-day-meals {
+      padding: 0.5rem;
+    }
+    .meal-plan-meal {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.6rem 0.75rem;
+      border-radius: 6px;
+      margin-bottom: 0.35rem;
+    }
+    .meal-plan-meal:last-child { margin-bottom: 0; }
+    .meal-plan-meal:hover { background: rgba(0,0,0,0.02); }
+    .meal-plan-meal-thumb {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--border);
+      flex-shrink: 0;
+      object-fit: cover;
+    }
+    .meal-plan-meal-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .meal-plan-meal-name { font-weight: 500; font-size: 0.95rem; }
+    .meal-plan-meal-tag {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 500;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      margin-top: 0.2rem;
+    }
+    .meal-plan-meal-tag.breakfast { background: #fef3c7; color: #92400e; }
+    .meal-plan-meal-tag.lunch { background: #dbeafe; color: #1e40af; }
+    .meal-plan-meal-tag.dinner { background: #ede9fe; color: #5b21b6; }
+    .meal-plan-meal-actions {
+      display: flex;
+      gap: 0.2rem;
+      opacity: 0;
+    }
+    .meal-plan-meal:hover .meal-plan-meal-actions { opacity: 1; }
+    .meal-plan-meal-actions .btn-icon {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      color: #888;
+    }
+    .meal-plan-meal-actions .btn-icon:hover { background: rgba(0,0,0,0.06); color: var(--ink); }
+    .meal-plan-day-empty {
+      padding: 1rem;
+      color: #888;
+      font-size: 0.9rem;
+      font-style: italic;
+      text-align: center;
+    }
+    .meal-plan-panel .btn-add-meal {
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--accent);
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 1.2rem;
+      line-height: 1;
+    }
+    .meal-plan-panel .btn-add-meal:hover { background: var(--accent-hover); }
+    .add-meal-recipe-list {
+      max-height: 200px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+    .add-meal-recipe-item {
+      padding: 0.6rem 0.75rem;
+      cursor: pointer;
+      border-bottom: 1px solid var(--border);
+    }
+    .add-meal-recipe-item:last-child { border-bottom: none; }
+    .add-meal-recipe-item:hover { background: rgba(139, 105, 20, 0.08); }
+    .form-group select {
+      width: 100%;
+      padding: 0.5rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 0.95rem;
+    }
   </style>
 </head>
 <body>
@@ -625,6 +843,24 @@
         </div>
       </div>
 
+      <div id="tab-meal-plan" class="tab-panel">
+        <div class="panel meal-plan-panel">
+          <div class="meal-plan-header">
+            <h2 class="panel-title">My Meal Plan</h2>
+          </div>
+          <div class="week-nav">
+            <button type="button" class="btn-week-arrow" id="meal-plan-prev-week" aria-label="Previous week">‹</button>
+            <span class="week-range" id="meal-plan-week-range"></span>
+            <button type="button" class="btn-week-arrow" id="meal-plan-next-week" aria-label="Next week">›</button>
+          </div>
+          <button type="button" class="btn-add-groceries" id="btn-add-groceries">
+            <span class="btn-add-groceries-icon">🛒↓</span>
+            Add to groceries
+          </button>
+          <div id="meal-plan-days" class="meal-plan-days"></div>
+        </div>
+      </div>
+
       <div id="tab-recipes" class="tab-panel">
         <div class="panel recipe-panel">
           <div class="recipes-header">
@@ -644,6 +880,10 @@
       <button type="button" class="tab-btn active" data-tab="chat" aria-label="Chat">
         <span>💬</span>
         <span>Chat</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="meal-plan" aria-label="Meal Plan">
+        <span>📅</span>
+        <span>Meal Plan</span>
       </button>
       <button type="button" class="tab-btn" data-tab="recipes" aria-label="Recipes">
         <span>📋</span>
@@ -679,6 +919,31 @@
     </div>
   </div>
 
+  <div id="add-meal-modal-overlay" class="modal-overlay hidden">
+    <div class="modal">
+      <h2>Add recipe to <span id="add-meal-date-label"></span></h2>
+      <div class="form-group">
+        <label>Meal type</label>
+        <select id="add-meal-type">
+          <option value="breakfast">Breakfast</option>
+          <option value="lunch">Lunch</option>
+          <option value="dinner" selected>Dinner</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="add-meal-search">Search recipes</label>
+        <input type="search" id="add-meal-search" class="recipe-search" placeholder="Search by ingredient, cuisine, style…" autocomplete="off">
+      </div>
+      <div class="form-group">
+        <label>Recipe</label>
+        <div id="add-meal-recipe-list" class="add-meal-recipe-list"></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn secondary" id="btn-cancel-add-meal">Cancel</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     // Tab navigation
     const tabBtns = document.querySelectorAll('.tab-btn');
@@ -688,6 +953,7 @@
         const tab = btn.dataset.tab;
         tabBtns.forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
         tabPanels.forEach((p) => p.classList.toggle('active', p.id === 'tab-' + tab));
+        if (tab === 'meal-plan') loadMealPlan();
       });
     });
 
@@ -1481,6 +1747,237 @@
         container.classList.remove('loading');
       }
     }
+
+    // Meal plan
+    const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    let mealPlanWeekStart = null;
+
+    function formatWeekRange(startDate) {
+      const d = new Date(startDate);
+      const end = new Date(d);
+      end.setDate(end.getDate() + 6);
+      const fmt = (x) => x.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+      return `${fmt(d)} – ${fmt(end)}`;
+    }
+
+    function formatDayLabel(d, isToday) {
+      const name = DAY_NAMES[d.getDay()];
+      const dayNum = d.getDate();
+      return isToday ? `Today • ${name} ${dayNum}` : `${name} ${dayNum}`;
+    }
+
+    async function fetchMealPlan(weekStart) {
+      const res = await fetch(`/api/meal-plan?week=${weekStart}`);
+      if (!res.ok) throw new Error('Failed to load meal plan');
+      return res.json();
+    }
+
+    async function addMealToPlan(dateStr, recipeId, mealType) {
+      const res = await fetch('/api/meal-plan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ date: dateStr, recipe_id: recipeId, meal_type: mealType }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || 'Failed to add meal');
+      }
+    }
+
+    async function removeMealFromPlan(dateStr, index) {
+      const res = await fetch(`/api/meal-plan?date=${dateStr}&index=${index}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error('Failed to remove meal');
+    }
+
+    const addMealModal = document.getElementById('add-meal-modal-overlay');
+    const addMealDateLabel = document.getElementById('add-meal-date-label');
+    const addMealTypeSelect = document.getElementById('add-meal-type');
+    const addMealSearchInput = document.getElementById('add-meal-search');
+    const addMealRecipeList = document.getElementById('add-meal-recipe-list');
+    let pendingAddMealDate = null;
+    let addMealSearchDebounce = null;
+
+    function getAddMealSearchQuery() {
+      const search = (addMealSearchInput && addMealSearchInput.value || '').trim();
+      if (search) return search;
+      return (addMealTypeSelect && addMealTypeSelect.value) || 'dinner';
+    }
+
+    function openAddMealModal(dateStr) {
+      pendingAddMealDate = dateStr;
+      const d = new Date(dateStr + 'T12:00:00');
+      addMealDateLabel.textContent = formatDayLabel(d, isSameDay(d, new Date()));
+      addMealTypeSelect.value = 'dinner';
+      if (addMealSearchInput) addMealSearchInput.value = '';
+      addMealModal.classList.remove('hidden');
+      loadAddMealRecipes();
+    }
+
+    function closeAddMealModal() {
+      addMealModal.classList.add('hidden');
+      pendingAddMealDate = null;
+    }
+
+    function isSameDay(a, b) {
+      return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+    }
+
+    async function loadAddMealRecipes() {
+      addMealRecipeList.innerHTML = '<div class="empty-state">Loading…</div>';
+      const query = getAddMealSearchQuery();
+      try {
+        const recipes = await fetchRecipes(query);
+        addMealRecipeList.innerHTML = '';
+        for (const r of recipes) {
+          const item = document.createElement('div');
+          item.className = 'add-meal-recipe-item';
+          item.textContent = r.name;
+          item.addEventListener('click', async () => {
+            if (!pendingAddMealDate) return;
+            try {
+              await addMealToPlan(pendingAddMealDate, r.id, addMealTypeSelect.value);
+              closeAddMealModal();
+              loadMealPlan();
+            } catch (err) {
+              alert(err.message);
+            }
+          });
+          addMealRecipeList.appendChild(item);
+        }
+        if (recipes.length === 0) {
+          addMealRecipeList.innerHTML = '<div class="empty-state">No recipes found. Try a different search or add recipes first.</div>';
+        }
+      } catch (err) {
+        addMealRecipeList.innerHTML = '<div class="empty-state">Error loading recipes.</div>';
+      }
+    }
+
+    addMealTypeSelect.addEventListener('change', () => {
+      if (!addMealSearchInput || !addMealSearchInput.value.trim()) loadAddMealRecipes();
+    });
+
+    addMealSearchInput.addEventListener('input', () => {
+      clearTimeout(addMealSearchDebounce);
+      addMealSearchDebounce = setTimeout(loadAddMealRecipes, 200);
+    });
+
+    document.getElementById('btn-cancel-add-meal').addEventListener('click', closeAddMealModal);
+    addMealModal.addEventListener('click', (e) => { if (e.target === addMealModal) closeAddMealModal(); });
+
+    function getWeekStart(d) {
+      const x = new Date(d);
+      const day = x.getDay();
+      const diff = x.getDate() - day + (day === 0 ? -6 : 1);
+      x.setDate(diff);
+      return x.toISOString().slice(0, 10);
+    }
+
+    async function loadMealPlan() {
+      const today = new Date();
+      if (!mealPlanWeekStart) mealPlanWeekStart = getWeekStart(today);
+      const weekRangeEl = document.getElementById('meal-plan-week-range');
+      const daysEl = document.getElementById('meal-plan-days');
+      if (!daysEl) return;
+
+      weekRangeEl.textContent = 'Loading…';
+      daysEl.innerHTML = '';
+
+      try {
+        const data = await fetchMealPlan(mealPlanWeekStart);
+        weekRangeEl.textContent = formatWeekRange(mealPlanWeekStart);
+
+        const recipeCache = {};
+        async function getRecipe(id) {
+          if (recipeCache[id]) return recipeCache[id];
+          const res = await fetch(`/api/recipes/${id}`);
+          if (!res.ok) return null;
+          const r = await res.json();
+          recipeCache[id] = r;
+          return r;
+        }
+
+        const dates = Object.keys(data.days || {}).sort();
+        for (const dateStr of dates) {
+          const d = new Date(dateStr + 'T12:00:00');
+          const dayName = DAY_NAMES[d.getDay()];
+          const isToday = isSameDay(d, today);
+          const entries = data.days[dateStr] || [];
+
+          const dayDiv = document.createElement('div');
+          dayDiv.className = 'meal-plan-day';
+          dayDiv.innerHTML = `
+            <div class="meal-plan-day-header">
+              <h3 class="meal-plan-day-title">
+                ${isToday ? '<span class="today-badge">Today</span>• ' : ''}${dayName} ${d.getDate()}
+              </h3>
+              <div class="meal-plan-day-actions">
+                <button type="button" class="btn-add-meal" data-date="${dateStr}" aria-label="Add recipe">+</button>
+              </div>
+            </div>
+            <div class="meal-plan-day-meals"></div>
+          `;
+
+          const mealsContainer = dayDiv.querySelector('.meal-plan-day-meals');
+          if (entries.length === 0) {
+            mealsContainer.innerHTML = '<div class="meal-plan-day-empty">No recipes yet</div>';
+          } else {
+            for (let i = 0; i < entries.length; i++) {
+              const ent = entries[i];
+              const recipe = await getRecipe(ent.recipe_id);
+              const name = recipe ? recipe.name : 'Unknown recipe';
+              const mealDiv = document.createElement('div');
+              mealDiv.className = 'meal-plan-meal';
+              mealDiv.innerHTML = `
+                <div class="meal-plan-meal-thumb"></div>
+                <div class="meal-plan-meal-info">
+                  <div class="meal-plan-meal-name">${escapeHtml(name)}</div>
+                  <span class="meal-plan-meal-tag ${escapeHtml(ent.meal_type)}">${escapeHtml(ent.meal_type.charAt(0).toUpperCase() + ent.meal_type.slice(1))}</span>
+                </div>
+                <div class="meal-plan-meal-actions">
+                  <button type="button" class="btn-icon btn-remove-meal" data-date="${dateStr}" data-index="${i}" aria-label="Remove">×</button>
+                </div>
+              `;
+              mealDiv.querySelector('.btn-remove-meal').addEventListener('click', async (e) => {
+                e.stopPropagation();
+                try {
+                  await removeMealFromPlan(dateStr, parseInt(e.target.dataset.index, 10));
+                  loadMealPlan();
+                } catch (err) {
+                  alert(err.message);
+                }
+              });
+              mealsContainer.appendChild(mealDiv);
+            }
+          }
+
+          dayDiv.querySelector('.btn-add-meal').addEventListener('click', () => openAddMealModal(dateStr));
+          daysEl.appendChild(dayDiv);
+        }
+      } catch (err) {
+        weekRangeEl.textContent = 'Error';
+        daysEl.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    document.getElementById('meal-plan-prev-week').addEventListener('click', () => {
+      const d = new Date(mealPlanWeekStart + 'T12:00:00');
+      d.setDate(d.getDate() - 7);
+      mealPlanWeekStart = d.toISOString().slice(0, 10);
+      loadMealPlan();
+    });
+
+    document.getElementById('meal-plan-next-week').addEventListener('click', () => {
+      const d = new Date(mealPlanWeekStart + 'T12:00:00');
+      d.setDate(d.getDate() + 7);
+      mealPlanWeekStart = d.toISOString().slice(0, 10);
+      loadMealPlan();
+    });
+
+    document.getElementById('btn-add-groceries').addEventListener('click', () => {
+      const panel = document.getElementById('tab-meal-plan');
+      if (!panel.classList.contains('active')) return;
+      alert('Add to groceries: This will collect ingredients from your planned meals. (Coming soon)');
+    });
 
     document.getElementById('btn-new-chat').addEventListener('click', () => {
       createConversation();
