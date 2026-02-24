@@ -227,6 +227,27 @@ def _sse(event: dict) -> str:
     return f"data: {json.dumps(event)}\n\n"
 
 
+def _tool_args_preview(tool_name: str, parsed: object) -> str | None:
+    """Return a short human-readable preview of tool arguments for display."""
+    if parsed is None:
+        return None
+    if isinstance(parsed, dict):
+        args = parsed
+    else:
+        args = getattr(parsed, "model_dump", lambda: {})() or getattr(parsed, "__dict__", {}) or {}
+    if tool_name == "create_recipe" and args.get("name"):
+        return f"Creating: {args['name']}"
+    if tool_name == "get_recipe" and args.get("recipe_id"):
+        rid = str(args["recipe_id"])[:8]
+        return f"Fetching recipe {rid}…"
+    if tool_name == "update_recipe" and args.get("name"):
+        return f"Updating: {args['name']}"
+    if tool_name == "delete_recipe" and args.get("recipe_id"):
+        rid = str(args["recipe_id"])[:8]
+        return f"Deleting recipe {rid}…"
+    return None
+
+
 def _normalize_list_arg(val: object) -> list[str]:
     """Normalize ingredients/steps from model output to list of strings."""
     if isinstance(val, list):
@@ -255,9 +276,24 @@ def _stream_chat(messages: list) -> None:
                 tools=RECIPE_TOOLS,
                 parallel_tool_calls=True,
             ) as stream:
+                tool_names_seen: set[int] = set()
                 for event in stream:
                     if event.type == "content.delta":
                         yield _sse({"type": "content", "delta": event.delta})
+                    elif (
+                        event.type == "tool_calls.function.arguments.delta"
+                        and event.index not in tool_names_seen
+                        and event.name
+                    ):
+                        tool_names_seen.add(event.index)
+                        yield _sse({"type": "tool_call_detected", "name": event.name, "index": event.index})
+                    elif event.type == "tool_calls.function.arguments.done":
+                        yield _sse({
+                            "type": "tool_call_ready",
+                            "name": event.name,
+                            "index": event.index,
+                            "arguments_preview": _tool_args_preview(event.name, event.parsed_arguments),
+                        })
 
                 completion = stream.get_final_completion()
                 msg = completion.choices[0].message
