@@ -793,6 +793,10 @@
       border: 1px solid var(--border);
       border-radius: 6px;
     }
+    .add-meal-recipe-list.loading {
+      opacity: 0.5;
+      pointer-events: none;
+    }
     .add-meal-recipe-item {
       padding: 0.6rem 0.75rem;
       cursor: pointer;
@@ -1823,7 +1827,7 @@
     }
 
     async function loadAddMealRecipes() {
-      addMealRecipeList.innerHTML = '<div class="empty-state">Loading…</div>';
+      addMealRecipeList.classList.add('loading');
       const query = getAddMealSearchQuery();
       try {
         const recipes = await fetchRecipes(query);
@@ -1849,6 +1853,8 @@
         }
       } catch (err) {
         addMealRecipeList.innerHTML = '<div class="empty-state">Error loading recipes.</div>';
+      } finally {
+        addMealRecipeList.classList.remove('loading');
       }
     }
 
