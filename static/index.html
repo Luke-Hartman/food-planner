@@ -144,10 +144,16 @@
       border-radius: 6px;
       padding: 0.75rem 1rem;
       display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0;
+      flex-shrink: 0;
+    }
+    .recipe-card-top {
+      display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 0.5rem;
-      flex-shrink: 0;
     }
     .recipe-card:hover {
       border-color: var(--accent);
@@ -230,6 +236,28 @@
       justify-content: flex-end;
       margin-top: 1rem;
     }
+    .recipe-card-expanded {
+      display: none;
+      padding-top: 0.75rem;
+      margin-top: 0.5rem;
+      border-top: 1px solid var(--border);
+    }
+    .recipe-card.expanded .recipe-card-expanded { display: block; }
+    .recipe-card-expanded .recipe-view-section { margin-bottom: 0.75rem; }
+    .recipe-card-expanded .recipe-view-section:last-child { margin-bottom: 0; }
+    .recipe-card-expanded .recipe-view-section h3 {
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin: 0 0 0.35rem;
+    }
+    .recipe-card-expanded .recipe-view-section ul,
+    .recipe-card-expanded .recipe-view-section ol {
+      margin: 0;
+      padding-left: 1.25rem;
+    }
+    .recipe-card-expanded .recipe-view-section li { margin-bottom: 0.2rem; }
+    .recipe-card-expanded .recipe-view-section .empty-hint { color: #888; font-style: italic; }
+    .recipe-card .recipe-card-body { cursor: pointer; flex: 1; min-width: 0; }
   </style>
 </head>
 <body>
@@ -475,18 +503,37 @@
         card.className = 'recipe-card';
         const ingCount = (r.ingredients || []).length;
         const stepCount = (r.steps || []).length;
+        const ingredientsHtml = (r.ingredients || []).length
+          ? (r.ingredients || []).map((i) => `<li>${escapeHtml(i)}</li>`).join('')
+          : '<li class="empty-hint">(none)</li>';
+        const stepsHtml = (r.steps || []).length
+          ? (r.steps || []).map((s) => `<li>${escapeHtml(s)}</li>`).join('')
+          : '<li class="empty-hint">(none)</li>';
         card.innerHTML = `
-          <div>
-            <h3 class="recipe-name">${escapeHtml(r.name)}</h3>
-            <div class="recipe-meta">${ingCount} ingredient${ingCount !== 1 ? 's' : ''}, ${stepCount} step${stepCount !== 1 ? 's' : ''}</div>
+          <div class="recipe-card-top">
+            <div class="recipe-card-body">
+              <h3 class="recipe-name">${escapeHtml(r.name)}</h3>
+              <div class="recipe-meta">${ingCount} ingredient${ingCount !== 1 ? 's' : ''}, ${stepCount} step${stepCount !== 1 ? 's' : ''}</div>
+            </div>
+            <div class="recipe-actions">
+              <button type="button" class="btn secondary btn-edit" data-id="${escapeHtml(r.id)}">Edit</button>
+              <button type="button" class="btn danger btn-delete" data-id="${escapeHtml(r.id)}">Delete</button>
+            </div>
           </div>
-          <div class="recipe-actions">
-            <button type="button" class="btn secondary btn-edit" data-id="${escapeHtml(r.id)}">Edit</button>
-            <button type="button" class="btn danger btn-delete" data-id="${escapeHtml(r.id)}">Delete</button>
+          <div class="recipe-card-expanded">
+            <div class="recipe-view-section">
+              <h3>Ingredients</h3>
+              <ul>${ingredientsHtml}</ul>
+            </div>
+            <div class="recipe-view-section">
+              <h3>Steps</h3>
+              <ol>${stepsHtml}</ol>
+            </div>
           </div>
         `;
-        card.querySelector('.btn-edit').addEventListener('click', () => openEdit(r.id));
-        card.querySelector('.btn-delete').addEventListener('click', () => confirmDelete(r));
+        card.querySelector('.recipe-card-body').addEventListener('click', () => card.classList.toggle('expanded'));
+        card.querySelector('.btn-edit').addEventListener('click', (e) => { e.stopPropagation(); openEdit(r.id); });
+        card.querySelector('.btn-delete').addEventListener('click', (e) => { e.stopPropagation(); confirmDelete(r); });
         listEl.appendChild(card);
       }
     }

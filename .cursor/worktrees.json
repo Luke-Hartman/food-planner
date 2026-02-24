@@ -1,12 +1,10 @@
 {
   "setup-worktree": [
     "cd \"${ROOT_WORKTREE_PATH:-.}\" && pip3 install -r requirements.txt",
-    "cd \"${ROOT_WORKTREE_PATH:-.}\" && echo PORT=$((5001 + $(echo -n \"${ROOT_WORKTREE_PATH:-$(pwd)}\" | cksum | awk '{print $1}') % 999)) >> .env",
-    "cd \"${ROOT_WORKTREE_PATH:-.}\" && osascript -e \"tell application \\\"Terminal\\\" to do script \\\"cd '$(pwd)' && python3 server.py\\\"\""
+    "cd \"${ROOT_WORKTREE_PATH:-.}\" && echo PORT=$((5001 + $(echo -n \"${ROOT_WORKTREE_PATH:-$(pwd)}\" | cksum | awk '{print $1}') % 999)) >> .env"
   ],
   "setup-worktree-windows": [
     "Set-Location $env:ROOT_WORKTREE_PATH; pip3 install -r requirements.txt",
-    "$port = 5001 + [math]::Abs([System.BitConverter]::ToInt32((New-Object System.Security.Cryptography.SHA256Managed).ComputeHash([Text.Encoding]::UTF8.GetBytes($env:ROOT_WORKTREE_PATH)), 0)) % 999; Add-Content -Path .env -Value \"PORT=$port\"",
-    "Start-Process python -ArgumentList 'server.py' -WorkingDirectory $env:ROOT_WORKTREE_PATH -NoNewWindow"
+    "$port = 5001 + [math]::Abs([System.BitConverter]::ToInt32((New-Object System.Security.Cryptography.SHA256Managed).ComputeHash([Text.Encoding]::UTF8.GetBytes($env:ROOT_WORKTREE_PATH)), 0)) % 999; Add-Content -Path .env -Value \"PORT=$port\""
   ]
 }
