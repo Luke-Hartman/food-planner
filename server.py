@@ -1,10 +1,17 @@
 """Minimal Flask server for chat with GPT-5 and recipe management."""
 
+from __future__ import annotations
+
 import json
 import os
+from typing import TYPE_CHECKING
+
 from flask import Flask, redirect, request, jsonify, send_from_directory, Response, stream_with_context
 from dotenv import load_dotenv
 from openai import OpenAI
+
+if TYPE_CHECKING:
+    from openai.types.chat import ChatCompletionMessage
 
 from recipes import (
     create_recipe,
@@ -19,6 +26,101 @@ load_dotenv()
 app = Flask(__name__, static_folder="static")
 client = OpenAI()
 MODEL = os.getenv("OPENAI_MODEL", "gpt-5")
+
+RECIPE_TOOLS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "list_recipes",
+            "description": "List all recipes. Returns recipes sorted by name with id, name, ingredients, and steps.",
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_recipe",
+            "description": "Get a single recipe by ID.",
+            "parameters": {
+                "type": "object",
+                "properties": {"recipe_id": {"type": "string", "description": "The recipe ID."}},
+                "required": ["recipe_id"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "create_recipe",
+            "description": "Create a new recipe.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string", "description": "Recipe name."},
+                    "ingredients": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "List of ingredients, one per line.",
+                    },
+                    "steps": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "List of steps, one per line.",
+                    },
+                },
+                "required": ["name"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "update_recipe",
+            "description": "Update an existing recipe.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "recipe_id": {"type": "string", "description": "The recipe ID."},
+                    "name": {"type": "string", "description": "Recipe name."},
+                    "ingredients": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "List of ingredients, one per line.",
+                    },
+                    "steps": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "List of steps, one per line.",
+                    },
+                },
+                "required": ["recipe_id", "name"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "delete_recipe",
+            "description": "Delete a recipe by ID.",
+            "parameters": {
+                "type": "object",
+                "properties": {"recipe_id": {"type": "string", "description": "The recipe ID."}},
+                "required": ["recipe_id"],
+            },
+        },
+    },
+]
+
+SYSTEM_MESSAGE = {
+    "role": "system",
+    "content": (
+        "You are a helpful assistant for a food planner app. The user has a recipe collection. "
+        "You can list, get, create, update, and delete recipes using the available tools. "
+        "When the user asks to add, create, or save a recipe, use create_recipe. "
+        "When they ask to modify or edit a recipe, use update_recipe. "
+        "When they ask to remove or delete a recipe, use delete_recipe. "
+        "Always use tools when the user's request involves recipe data."
+    ),
+}
 
 
 @app.route("/")
@@ -87,21 +189,112 @@ def api_delete_recipe(recipe_id: str) -> tuple:
     return "", 204
 
 
-def _stream_chat(messages: list) -> None:
-    """Generator that yields SSE events from the OpenAI stream."""
-    try:
-        stream = client.chat.completions.create(
-            model=MODEL,
-            messages=messages,
-            stream=True,
+def _execute_tool(name: str, arguments: dict) -> tuple[object, bool]:
+    """Execute a recipe tool and return (result, recipes_changed)."""
+    args = arguments or {}
+    recipes_changed = False
+    if name == "list_recipes":
+        return list_recipes(), recipes_changed
+    if name == "get_recipe":
+        recipe = get_recipe(args.get("recipe_id", ""))
+        return recipe if recipe is not None else {"error": "Recipe not found"}, recipes_changed
+    if name == "create_recipe":
+        recipe = create_recipe(
+            name=args.get("name", ""),
+            ingredients=_normalize_list_arg(args.get("ingredients")),
+            steps=_normalize_list_arg(args.get("steps")),
         )
-        for chunk in stream:
-            if chunk.choices and chunk.choices[0].delta.content:
-                delta = chunk.choices[0].delta.content
-                yield f"data: {json.dumps({'type': 'content', 'delta': delta})}\n\n"
-        yield f"data: {json.dumps({'type': 'done'})}\n\n"
+        return recipe, True
+    if name == "update_recipe":
+        recipe = update_recipe(
+            recipe_id=args.get("recipe_id", ""),
+            name=args.get("name", ""),
+            ingredients=_normalize_list_arg(args.get("ingredients")),
+            steps=_normalize_list_arg(args.get("steps")),
+        )
+        return recipe if recipe is not None else {"error": "Recipe not found"}, recipe is not None
+    if name == "delete_recipe":
+        ok = delete_recipe(args.get("recipe_id", ""))
+        return {"deleted": ok}, ok
+    return {"error": f"Unknown tool: {name}"}, recipes_changed
+
+
+MAX_TOOL_ROUNDS = 10
+
+
+def _sse(event: dict) -> str:
+    """Format an SSE event."""
+    return f"data: {json.dumps(event)}\n\n"
+
+
+def _normalize_list_arg(val: object) -> list[str]:
+    """Normalize ingredients/steps from model output to list of strings."""
+    if isinstance(val, list):
+        return [str(x).strip() for x in val if str(x).strip()]
+    if isinstance(val, str):
+        return [s.strip() for s in val.splitlines() if s.strip()]
+    return []
+
+
+def _message_to_api_format(msg: "ChatCompletionMessage") -> dict:
+    """Convert ChatCompletionMessage to API message format."""
+    dump = msg.model_dump(exclude_none=True)
+    return {k: v for k, v in dump.items() if k in ("role", "content", "tool_calls")}
+
+
+def _stream_chat(messages: list) -> None:
+    """Generator that yields SSE events from the OpenAI stream, including tool calls."""
+    try:
+        full_messages: list[dict] = [SYSTEM_MESSAGE] + list(messages)
+        rounds = 0
+        while rounds < MAX_TOOL_ROUNDS:
+            rounds += 1
+            with client.chat.completions.stream(
+                model=MODEL,
+                messages=full_messages,
+                tools=RECIPE_TOOLS,
+                parallel_tool_calls=True,
+            ) as stream:
+                for event in stream:
+                    if event.type == "content.delta":
+                        yield _sse({"type": "content", "delta": event.delta})
+
+                completion = stream.get_final_completion()
+                msg = completion.choices[0].message
+                tool_calls = msg.tool_calls if msg.tool_calls else []
+
+            if tool_calls:
+                full_messages.append(_message_to_api_format(msg))
+                tool_results = []
+                recipes_changed = False
+                for tc in tool_calls:
+                    tool_name = tc.function.name
+                    try:
+                        args = json.loads(tc.function.arguments or "{}")
+                    except json.JSONDecodeError:
+                        args = {}
+                    yield _sse({"type": "tool_start", "name": tool_name})
+                    result, changed = _execute_tool(tool_name, args)
+                    recipes_changed = recipes_changed or changed
+                    tool_results.append(
+                        {
+                            "role": "tool",
+                            "tool_call_id": tc.id,
+                            "content": json.dumps(result),
+                        }
+                    )
+                    yield _sse({"type": "tool_result", "name": tool_name})
+                full_messages.extend(tool_results)
+                if recipes_changed:
+                    yield _sse({"type": "recipes_changed"})
+                continue
+
+            yield _sse({"type": "done"})
+            return
+
+        yield _sse({"type": "error", "error": "Too many tool rounds"})
     except Exception as e:
-        yield f"data: {json.dumps({'type': 'error', 'error': str(e)})}\n\n"
+        yield _sse({"type": "error", "error": str(e)})
 
 
 @app.route("/api/chat", methods=["POST"])

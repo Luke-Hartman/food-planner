@@ -445,12 +445,24 @@
               try {
                 const data = JSON.parse(jsonStr);
                 if (data.type === 'content') {
+                  const thinking = contentEl.querySelector('.thinking');
+                  if (thinking) thinking.remove();
                   if (fullContent === '') contentEl.textContent = '';
                   fullContent += data.delta;
                   contentEl.textContent = fullContent;
                   messagesEl.scrollTop = messagesEl.scrollHeight;
+                } else if (data.type === 'tool_start') {
+                  const thinking = contentEl.querySelector('.thinking');
+                  if (thinking) thinking.textContent = `Using ${data.name}...`;
+                } else if (data.type === 'tool_result') {
+                  const thinking = contentEl.querySelector('.thinking');
+                  if (thinking) thinking.textContent = 'Thinking...';
+                } else if (data.type === 'recipes_changed') {
+                  loadRecipes();
                 } else if (data.type === 'done') {
-                  messages.push({ role: 'assistant', content: fullContent });
+                  const thinking = contentEl.querySelector('.thinking');
+                  if (thinking) thinking.remove();
+                  messages.push({ role: 'assistant', content: fullContent || '(No response)' });
                 } else if (data.type === 'error') {
                   contentEl.closest('.message').classList.add('error');
                   contentEl.textContent = data.error || 'Unknown error';
@@ -459,6 +471,8 @@
             }
           }
         }
+        const thinking = contentEl.querySelector('.thinking');
+        if (thinking) thinking.remove();
         if (fullContent === '' && !contentEl.querySelector('.error')) {
           contentEl.textContent = '(No response)';
         }
