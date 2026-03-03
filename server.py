@@ -130,15 +130,87 @@ RECIPE_TOOLS = [
     },
 ]
 
+MEAL_PLAN_TOOLS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "get_meal_plan",
+            "description": "Get the meal plan for a week. Returns planned meals per date (breakfast, lunch, dinner).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "week_start": {
+                        "type": "string",
+                        "description": "Monday of the week in YYYY-MM-DD format. Omit for current week.",
+                    },
+                },
+                "required": [],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "add_meal_to_plan",
+            "description": "Add a recipe to the meal plan for a given date and meal type.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "date": {
+                        "type": "string",
+                        "description": "Date in YYYY-MM-DD format.",
+                    },
+                    "recipe_id": {
+                        "type": "string",
+                        "description": "The recipe ID to add.",
+                    },
+                    "meal_type": {
+                        "type": "string",
+                        "enum": ["breakfast", "lunch", "dinner"],
+                        "description": "Meal type. Defaults to dinner if omitted.",
+                    },
+                },
+                "required": ["date", "recipe_id"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "remove_meal_from_plan",
+            "description": "Remove a meal from the plan for a given date.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "date": {
+                        "type": "string",
+                        "description": "Date in YYYY-MM-DD format.",
+                    },
+                    "index": {
+                        "type": "integer",
+                        "description": "Index of the meal to remove (0-based) for that date.",
+                    },
+                },
+                "required": ["date", "index"],
+            },
+        },
+    },
+]
+
+ALL_TOOLS = RECIPE_TOOLS + MEAL_PLAN_TOOLS
+
 SYSTEM_MESSAGE = {
     "role": "system",
     "content": (
-        "You are a helpful assistant for a food planner app. The user has a recipe collection. "
+        "You are a helpful assistant for a food planner app. The user has a recipe collection and a meal plan. "
         "You can list, get, create, update, and delete recipes using the available tools. "
+        "You can get the meal plan, add recipes to it, and remove meals from it. "
         "When the user asks to add, create, or save a recipe, use create_recipe. "
         "When they ask to modify or edit a recipe, use update_recipe. "
         "When they ask to remove or delete a recipe, use delete_recipe. "
-        "Always use tools when the user's request involves recipe data."
+        "When they ask to plan meals, add something to the meal plan, or schedule a recipe, use add_meal_to_plan. "
+        "When they ask to remove a meal from the plan, use remove_meal_from_plan. "
+        "Always use tools when the user's request involves recipe or meal plan data."
     ),
 }
 
@@ -272,15 +344,16 @@ def api_remove_meal() -> tuple:
     return "", 204
 
 
-def _execute_tool(name: str, arguments: dict) -> tuple[object, bool]:
-    """Execute a recipe tool and return (result, recipes_changed)."""
+def _execute_tool(name: str, arguments: dict) -> tuple[object, bool, bool]:
+    """Execute a tool and return (result, recipes_changed, meal_plan_changed)."""
     args = arguments or {}
     recipes_changed = False
+    meal_plan_changed = False
     if name == "list_recipes":
-        return list_recipes(), recipes_changed
+        return list_recipes(), recipes_changed, meal_plan_changed
     if name == "get_recipe":
         recipe = get_recipe(args.get("recipe_id", ""))
-        return recipe if recipe is not None else {"error": "Recipe not found"}, recipes_changed
+        return recipe if recipe is not None else {"error": "Recipe not found"}, recipes_changed, meal_plan_changed
     if name == "create_recipe":
         recipe = create_recipe(
             name=args.get("name", ""),
@@ -289,7 +362,7 @@ def _execute_tool(name: str, arguments: dict) -> tuple[object, bool]:
             rating=args.get("rating"),
             rating_notes=args.get("rating_notes") or "",
         )
-        return recipe, True
+        return recipe, True, meal_plan_changed
     if name == "update_recipe":
         recipe_id = args.get("recipe_id", "")
         existing = get_recipe(recipe_id)
@@ -303,11 +376,43 @@ def _execute_tool(name: str, arguments: dict) -> tuple[object, bool]:
             rating=rating,
             rating_notes=rating_notes,
         )
-        return recipe if recipe is not None else {"error": "Recipe not found"}, recipe is not None
+        return recipe if recipe is not None else {"error": "Recipe not found"}, recipe is not None, meal_plan_changed
     if name == "delete_recipe":
         ok = delete_recipe(args.get("recipe_id", ""))
-        return {"deleted": ok}, ok
-    return {"error": f"Unknown tool: {name}"}, recipes_changed
+        return {"deleted": ok}, ok, meal_plan_changed
+    if name == "get_meal_plan":
+        week_str = args.get("week_start", "")
+        try:
+            start = date.fromisoformat(week_str) if week_str else date.today()
+        except (ValueError, TypeError):
+            start = date.today()
+        start = week_start(start)
+        plan = get_week(start)
+        return {"week_start": start.isoformat(), "days": plan}, recipes_changed, meal_plan_changed
+    if name == "add_meal_to_plan":
+        date_str = args.get("date", "")
+        recipe_id = str(args.get("recipe_id", ""))
+        meal_type = str(args.get("meal_type", "dinner")).lower()
+        if meal_type not in ("breakfast", "lunch", "dinner"):
+            meal_type = "dinner"
+        try:
+            meal_date = date.fromisoformat(date_str)
+        except (ValueError, TypeError):
+            return {"error": "Invalid date"}, recipes_changed, meal_plan_changed
+        if get_recipe(recipe_id) is None:
+            return {"error": "Recipe not found"}, recipes_changed, meal_plan_changed
+        add_meal(meal_date, recipe_id, meal_type)
+        return {"date": meal_date.isoformat(), "recipe_id": recipe_id, "meal_type": meal_type}, recipes_changed, True
+    if name == "remove_meal_from_plan":
+        date_str = args.get("date", "")
+        try:
+            meal_date = date.fromisoformat(date_str)
+            index = int(args.get("index", 0))
+        except (ValueError, TypeError):
+            return {"error": "Invalid date or index"}, recipes_changed, meal_plan_changed
+        ok = remove_meal(meal_date, index)
+        return {"removed": ok}, recipes_changed, ok
+    return {"error": f"Unknown tool: {name}"}, recipes_changed, meal_plan_changed
 
 
 MAX_TOOL_ROUNDS = 10
@@ -336,6 +441,13 @@ def _tool_args_preview(tool_name: str, parsed: object) -> str | None:
     if tool_name == "delete_recipe" and args.get("recipe_id"):
         rid = str(args["recipe_id"])[:8]
         return f"Deleting recipe {rid}…"
+    if tool_name == "get_meal_plan":
+        return "Fetching meal plan…"
+    if tool_name == "add_meal_to_plan" and args.get("date") and args.get("recipe_id"):
+        rid = str(args["recipe_id"])[:8]
+        return f"Adding recipe {rid} to {args['date']}…"
+    if tool_name == "remove_meal_from_plan" and args.get("date"):
+        return f"Removing meal from {args['date']}…"
     return None
 
 
@@ -364,7 +476,7 @@ def _stream_chat(messages: list) -> None:
             with client.chat.completions.stream(
                 model=MODEL,
                 messages=full_messages,
-                tools=RECIPE_TOOLS,
+                tools=ALL_TOOLS,
                 parallel_tool_calls=True,
             ) as stream:
                 tool_names_seen: set[int] = set()
@@ -394,6 +506,7 @@ def _stream_chat(messages: list) -> None:
                 full_messages.append(_message_to_api_format(msg))
                 tool_results = []
                 recipes_changed = False
+                meal_plan_changed = False
                 for tc in tool_calls:
                     tool_name = tc.function.name
                     try:
@@ -401,8 +514,9 @@ def _stream_chat(messages: list) -> None:
                     except json.JSONDecodeError:
                         args = {}
                     yield _sse({"type": "tool_start", "name": tool_name})
-                    result, changed = _execute_tool(tool_name, args)
-                    recipes_changed = recipes_changed or changed
+                    result, rec_changed, plan_changed = _execute_tool(tool_name, args)
+                    recipes_changed = recipes_changed or rec_changed
+                    meal_plan_changed = meal_plan_changed or plan_changed
                     tool_results.append(
                         {
                             "role": "tool",
@@ -414,6 +528,8 @@ def _stream_chat(messages: list) -> None:
                 full_messages.extend(tool_results)
                 if recipes_changed:
                     yield _sse({"type": "recipes_changed"})
+                if meal_plan_changed:
+                    yield _sse({"type": "meal_plan_changed"})
                 continue
 
             yield _sse({"type": "done"})

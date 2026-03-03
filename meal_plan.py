@@ -7,11 +7,13 @@ with recipe_id and meal_type (breakfast, lunch, dinner).
 from __future__ import annotations
 
 import json
+import os
 from datetime import date, timedelta
 from pathlib import Path
 from typing import TypedDict
 
-MEAL_PLAN_PATH = Path(__file__).parent / "meal_plan.json"
+_DATA_DIR = Path(os.environ.get("DATA_DIR", Path(__file__).parent))
+MEAL_PLAN_PATH = _DATA_DIR / "meal_plan.json"
 
 MEAL_TYPES = ("breakfast", "lunch", "dinner")
 

@@ -8,11 +8,13 @@ optional rating (1–5, half steps, or None), and optional rating_notes (string)
 from __future__ import annotations
 
 import json
+import os
 import uuid
 from pathlib import Path
 from typing import TypedDict
 
-RECIPES_DIR = Path(__file__).parent / "recipes"
+_DATA_DIR = Path(os.environ.get("DATA_DIR", Path(__file__).parent))
+RECIPES_DIR = _DATA_DIR / "recipes"
 
 
 def _parse_rating(val: object) -> float | None:

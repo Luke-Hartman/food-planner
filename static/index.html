@@ -1506,6 +1506,8 @@
                   refreshStreamingDOM();
                 } else if (data.type === 'recipes_changed') {
                   loadRecipes();
+                } else if (data.type === 'meal_plan_changed') {
+                  loadMealPlan();
                 } else if (data.type === 'done') {
                   playCompletionSound();
                   const steps = streamState.processLog;
